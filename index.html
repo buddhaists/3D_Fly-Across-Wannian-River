@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>飛越萬年溪｜屏東母親之河 3D 飛行教室</title>
+<meta name="description" content="沿著屏東市萬年溪，從上游濕地飛到下游復興公園的互動式 3D 教學網站：認識流域歷史與整治、濕地生態與護溪行動。">
+<meta name="theme-color" content="#12463f">
+<meta property="og:title" content="飛越萬年溪｜屏東母親之河 3D 飛行教室">
+<meta property="og:description" content="從「萬年臭」到水雉回家：一趟沿溪飛行的 3D 河川課。">
+<meta property="og:image" content="assets/preview.jpg">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./assets/icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./assets/icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="飛越萬年溪">
+<link rel="stylesheet" href="./css/style.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three.bundle.min.js" } }</script>
+</head>
+<body class="intro">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z" fill="currentColor"/></symbol>
+<symbol id="i-replay" viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2.2-5.1M5 4.5V9h4.5"/></symbol>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M3 18c3-1 4-4 7-5s4 1 6-1 2-5 5-6M3 7l4-3 4 3 4-3 5 3"/></symbol>
+<symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></symbol>
+<symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+<symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6.5C10 5 7 4.6 4 5v13c3-.4 6 0 8 1.5 2-1.5 5-1.9 8-1.5V5c-3-.4-6 0-8 1.5zM12 6.5v13"/></symbol>
+<symbol id="i-bird" viewBox="0 0 24 24"><path d="M3 18c6 1 12-1 13.500-7l4.500-2-4-1.500C16 5 12.500 5 11.500 8 10.500 11 7 12.500 3 12.500c1 2 3 3 5 3M12 17v3.500M9.500 17.800V20.500"/></symbol>
+<symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4 17a8.500 8.500 0 1 1 16 0M12 15l4-5"/><circle cx="12" cy="15.500" r="1.300"/></symbol>
+<symbol id="i-rain" viewBox="0 0 24 24"><path d="M7 14a4 4 0 0 1 .3-8A5 5 0 0 1 17 7a3.500 3.500 0 0 1 .5 7M8 17l-1 3M12.500 17l-1 3M17 17l-1 3"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+<symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11h-9l-4 3.500V16H4z"/></symbol>
+<symbol id="i-up" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></symbol>
+<symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+</defs></svg>
+
+<canvas id="scene" aria-label="萬年溪 3D 場景，可拖曳旋轉、滾輪縮放" tabindex="0"></canvas>
+<div id="labels"></div>
+
+<section id="intro" aria-labelledby="intro-title">
+  <div class="intro-in">
+    <h1 id="intro-title">飛越萬年溪</h1>
+    <p class="lead">從「萬年臭」到水雉回家，一趟沿著屏東母親之河的飛行課。</p>
+    <div class="load" id="load"><div class="bar"><i id="load-bar"></i></div><span id="load-text" role="status">準備中…</span></div>
+    <div class="go" id="go" hidden>
+      <button class="btn main" id="start-auto"><svg><use href="#i-play"/></svg>開始語音飛越</button>
+      <button class="btn" id="start-free">自己探索</button>
+    </div>
+    <p class="fine">會播放聲音，建議戴耳機。全程約 7 分鐘，隨時可以暫停。</p>
+  </div>
+</section>
+
+<header id="top">
+  <button class="brand" id="brand" title="回到流域全景"><b>飛越萬年溪</b><span>屏東母親之河 3D 飛行教室</span></button>
+  <div id="era" class="paper" role="group" aria-label="時間軸：過去污染與整治重生">
+    <div class="era-track"><input type="range" id="era-range" min="0" max="1" step="0.01" value="1" aria-label="時間軸"><div class="era-stops" id="era-stops"></div></div>
+  </div>
+  <nav id="tools" aria-label="工具">
+    <button class="ic" id="b-dash" title="監測儀表板" aria-label="監測儀表板"><svg><use href="#i-gauge"/></svg></button>
+    <button class="ic wide" id="b-learn"><svg><use href="#i-book"/></svg><span>學習任務</span></button>
+    <button class="ic" id="b-codex" title="生態圖鑑" aria-label="生態圖鑑"><svg><use href="#i-bird"/></svg></button>
+    <button class="ic" id="b-sound" title="環境音效" aria-label="環境音效" aria-pressed="true"><svg><use href="#i-sound"/></svg></button>
+    <button class="ic" id="b-set" title="設定" aria-label="設定"><svg><use href="#i-gear"/></svg></button>
+  </nav>
+</header>
+
+<aside id="info" class="paper" aria-label="航點解說">
+  <button class="info-head" id="info-head" aria-expanded="true" aria-controls="info-body"><span class="zone" id="info-zone"></span><h2 id="info-name"></h2><svg class="chev"><use href="#i-up"/></svg></button>
+  <div id="info-body">
+    <div class="tabs" role="tablist" id="info-tabs">
+      <button role="tab" data-k="know" aria-selected="true">認知</button><button role="tab" data-k="believe" aria-selected="false">信念</button><button role="tab" data-k="act" aria-selected="false">行動</button>
+    </div>
+    <p id="info-text" role="tabpanel"></p>
+    <div class="voice">
+      <button class="btn small main" id="v-play"><svg><use href="#i-play"/></svg><span>聽解說</span></button>
+      <button class="btn small" id="v-replay"><svg><use href="#i-replay"/></svg>重播</button>
+      <label class="rate">語速 <select id="v-rate" aria-label="語速"><option value="0.7">慢</option><option value="0.85">稍慢</option><option value="1">正常</option><option value="1.2">稍快</option><option value="1.45">快</option></select></label>
+    </div>
+  </div>
+</aside>
+
+<aside id="dash" class="paper" aria-label="監測儀表板">
+  <div class="dash-head"><h2>水質監測站</h2><span class="tag" title="數值用來呈現變化趨勢，不是官方監測資料">教學示意值</span></div>
+  <p class="where" id="d-where"></p>
+  <div class="big"><div><small>溶氧量 DO</small><b id="d-do">–</b><i>mg/L</i></div><div><small>濁度</small><b id="d-tu">–</b><i>NTU</i></div></div>
+  <p class="state" id="d-state"></p>
+  <div class="cmp" id="d-cmp">
+    <div class="cmp-row"><span>溶氧</span><div class="pair"><div class="b0"><i></i><em></em></div><div class="b1"><i></i><em></em></div></div></div>
+    <div class="cmp-row"><span>濁度</span><div class="pair"><div class="b0"><i></i><em></em></div><div class="b1"><i></i><em></em></div></div></div>
+    <p class="key"><span class="k0"></span><span id="k-a">淨化前</span> <span class="k1"></span><span id="k-b">淨化後</span><span id="d-note"></span></p>
+  </div>
+  <div class="flood">
+    <div class="tank" aria-hidden="true"><i id="f-fill"></i><u></u></div>
+    <div class="flood-t"><h3>滯洪水位計</h3><p><b id="f-num">35</b>% <span id="f-state"></span></p><p>橡皮壩：<strong id="f-dam">升起</strong></p></div>
+  </div>
+  <div class="dash-btns"><button class="btn small" id="b-storm" aria-pressed="false"><svg><use href="#i-rain"/></svg><span>模擬豪雨</span></button><button class="btn small" id="b-dam"><span>放倒橡皮壩</span></button></div>
+  <button class="count" id="d-count"><span>生態圖鑑</span><b><i id="d-found">0</i> / <i id="d-total">10</i></b><div class="dots" id="d-dots"></div></button>
+</aside>
+
+<div id="subtitle" role="status" aria-live="off" hidden></div>
+<div id="toast" role="status" hidden></div>
+<section id="talk" class="paper" aria-live="polite" hidden></section>
+
+<footer id="flight" class="paper">
+  <div class="fl-btns"><button class="btn main" id="b-auto"><svg><use href="#i-play"/></svg><span>自動飛越</span></button><button class="btn" id="b-home" title="回到流域全景"><svg><use href="#i-home"/></svg><span>全景</span></button></div>
+  <div class="strip" id="strip">
+    <svg id="profile" viewBox="0 0 1000 60" preserveAspectRatio="none" aria-hidden="true"></svg>
+    <div id="plane" aria-hidden="true"><svg viewBox="0 0 34 22"><path d="M1 12C8 11 12 8 15 2c2 4 2 6 1 8 5-3 9-4 13-3l4 1.500-4 1.500c-4 5-10 8-17 7-3-.5-6-2-11-5z"/></svg></div>
+    <input type="range" id="scrub" min="0" max="8" step="0.01" value="0" aria-label="沿溪飛行進度">
+    <div id="stops"></div>
+  </div>
+  <div class="alt"><small>飛行高度</small><b><i id="alt">0</i> m</b><small id="prog">0%</small></div>
+</footer>
+
+<dialog id="learn" class="sheet"><div class="sheet-in"></div></dialog>
+<dialog id="codex" class="sheet"><div class="sheet-in"></div></dialog>
+<dialog id="settings" class="sheet slim"><div class="sheet-in"></div></dialog>
+
+<noscript>這個網站需要開啟 JavaScript 才能飛行。</noscript>
+<script>
+if (location.protocol === 'file:') document.getElementById('load').innerHTML = '<p class="warn">瀏覽器不允許直接從檔案開啟 3D 模組。請上傳到 GitHub Pages，或在此資料夾執行 <code>python -m http.server</code> 後開啟 http://localhost:8000</p>';
+</script>
+<script src="./vendor/gsap.min.js"></script>
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>
