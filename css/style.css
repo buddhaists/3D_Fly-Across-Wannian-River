@@ -137,4 +137,6 @@ fieldset{border:1.5px solid var(--line);border-radius:11px;padding:4px 14px 12px
 #info{right:auto;width:330px;bottom:calc(76px + var(--sb));max-height:56vh}#flight{flex-wrap:nowrap}.strip{order:0;flex:1}.strip{height:54px}#profile{height:10px}#plane{display:none}#stops{top:10px;height:46px}.alt{flex-direction:column;gap:0;text-align:right}.alt small:first-child{display:none}
 #subtitle{bottom:calc(80px + var(--sb));left:auto;right:10px;transform:none;max-width:calc(100vw - 370px)}#talk{bottom:calc(74px + var(--sb))}#dash{top:66px;max-height:calc(100dvh - 146px)}#toast{top:70px}
 }
+/* 很窄的橫式畫面：讓出標題空間，時間軸只留年代 */
+@media (max-height:520px) and (max-width:640px) and (orientation:landscape){.brand{display:none}#era{padding:5px 34px 3px}.era-stops span{display:none}.era-stops b{font-size:.74rem}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition-duration:.01ms!important}}

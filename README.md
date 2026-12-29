@@ -12,6 +12,10 @@
 
 ## 一、部署到 GitHub Pages
 
+**線上網址：<https://buddhaists.github.io/wannian-river-3d/>**
+
+要另外部署一份時，步驟如下：
+
 1. 在 GitHub 建立新的 repository，例如 `wannian-river`。
 2. 把**這個資料夾裡的所有內容**上傳到 repository 根目錄（`index.html` 要在最外層，隱藏檔 `.nojekyll` 也請一起上傳）。
 3. 進入 **Settings → Pages**，Source 選 **Deploy from a branch**，Branch 選 `main`、資料夾選 `/ (root)`，按 **Save**。
