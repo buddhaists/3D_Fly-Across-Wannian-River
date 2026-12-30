@@ -1,6 +1,6 @@
 /**
  * tour.js — 飛行路徑、航點停靠與「自動導覽／自由探索」切換
- * u 為航程參數：整數 0~8 剛好對應 STATIONS 的航點，小數為飛行途中。
+ * u 為航程參數：整數 0~10 剛好對應 STATIONS 的航點，小數為飛行途中。
  */
 import * as THREE from 'three';
 import { OrbitControls } from 'three';
@@ -17,7 +17,7 @@ export class Tour {
     const c = (this.controls = new OrbitControls(camera, dom)); c.enableDamping = true; c.dampingFactor = 0.08; c.minDistance = 6; c.maxDistance = 620; c.maxPolarAngle = 1.5; c.screenSpacePanning = false; c.zoomSpeed = 0.9; c.rotateSpeed = 0.65;
     c.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN }; this.keys = new Set();
     let down = null; dom.addEventListener('pointerdown', e => (down = [e.clientX, e.clientY]), true); addEventListener('pointerup', () => (down = null)); addEventListener('pointercancel', () => (down = null));
-    dom.addEventListener('pointermove', e => { if (down && this.mode === 'path' && Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) this.takeOver(); }, true);
+    dom.addEventListener('pointermove', e => { if (down && this.mode === 'free' && this.tween) { this.tween.kill(); this.tween = null; } if (down && this.mode === 'path' && Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) this.takeOver(); }, true);
     dom.addEventListener('wheel', () => this.mode === 'path' && this.takeOver(), { capture: true, passive: true });
   }
   buildPath() {
@@ -45,18 +45,24 @@ export class Tour {
     this.tween = gsap.to(this, { u: i, duration: d, ease: du > 1.5 ? 'power2.inOut' : 'sine.inOut', onComplete: () => { this.station = i; this.dest = null; gsap.to(this, { idle: 1, duration: 4 }); this.hooks.arrive?.(i, this.auto); } });
     this.hooks.mode?.();
   }
+  /** 飛到指定視角或生物旁，抵達後是自由探索；follow 會跟著移動中的生物 */
+  look(p, t, follow = null) {
+    this.kill(); this.dest = null; this.auto = false; this.idle = 0; if (this.mode === 'path') this.controls.target.copy(this.focus); this.mode = 'free'; this.follow = null; const c = this.controls, a = this.camera.position.clone(), b = c.target.clone(), k = { v: 0 }, off = follow ? p.clone().sub(t) : null, w = new THREE.Vector3(), up = follow ? t.y - follow.getWorldPosition(w).y : 0; this.hooks.mode?.();
+    this.tween = gsap.to(k, { v: 1, duration: reduced ? 0.01 : 2.4, ease: 'power2.inOut', onUpdate: () => { if (follow) { follow.getWorldPosition(w); w.y += up; t.copy(w); p.copy(w).add(off); } this.camera.position.lerpVectors(a, p, k.v); this.camera.position.y += Math.sin(k.v * Math.PI) * Math.min(24, a.distanceTo(p) * 0.12); c.target.lerpVectors(b, t, k.v); }, onComplete: () => { this.tween = null; this.follow = follow; this.fp = follow ? follow.getWorldPosition(new THREE.Vector3()) : null; } });
+  }
+  view(v) { const p = world(v.cam), t = world(v.target), a = this.camera.aspect; if (a < 1.1) p.sub(t).multiplyScalar(Math.min(1.7, 1.15 / a)).add(t); this.look(p, t); } // 直式畫面退遠一點，才看得到整塊剖面
   scrub(u) { this.kill(); this.auto = false; this.mode = 'path'; this.blend = 1; this.idle = 0; this.u = clamp(u, 0, this.last); this.dest = null; this.station = Math.round(this.u); this.hooks.mode?.(); }
-  kill() { this.tween?.kill(); this.tween = null; gsap.killTweensOf(this); this.blend = this.mode === 'free' ? this.blend : 1; }
+  kill() { this.follow = null; this.tween?.kill(); this.tween = null; gsap.killTweensOf(this); this.blend = this.mode === 'free' ? this.blend : 1; }
   takeOver() { this.kill(); this.dest = null; this.controls.target.copy(this.focus); this.mode = 'free'; const was = this.auto; this.auto = false; this.idle = 0; this.controls.update(); this.hooks.free?.(was); this.hooks.mode?.(); }
   guessU() { const z = this.controls.target.z; for (let i = 1; i < this.last; i++) { const a = STATIONS[i].z, b = STATIONS[i + 1].z; if (z < a) return clamp(1 - (a - z) / 120, 0.3, 1); if (z <= b) return i + (z - a) / (b - a); } return this.last; }
   update(dt) {
     this.t += dt; const cam = this.camera;
     if (this.mode === 'path') {
-      this.pose(this.u, this.p, this.q); if (this.blend < 1) { this.p.lerpVectors(this.fromP, this.p.clone(), this.blend); this.q.lerpVectors(this.fromT, this.q.clone(), this.blend); }
+      this.pose(this.u, this.p, this.q); if (this.blend < 1) { const far = this.fromP.distanceTo(this.p); this.p.lerpVectors(this.fromP, this.p.clone(), this.blend); this.p.y += Math.sin(this.blend * Math.PI) * Math.min(24, far * 0.12); this.q.lerpVectors(this.fromT, this.q.clone(), this.blend); }
       const z = this.p.z, g = height(this.p.x - riverX(z), z) + 3; if (this.p.y < g) this.p.y = g; cam.position.copy(this.p); this.focus.copy(this.q); cam.lookAt(this.q);
     } else {
-      const k = this.keys, c = this.controls; if (k.size) { const f = new THREE.Vector3(); cam.getWorldDirection(f); f.y = 0; f.normalize(); const r = new THREE.Vector3(-f.z, 0, f.x), v = new THREE.Vector3(), sp = clamp(cam.position.distanceTo(c.target) * 0.7, 14, 120) * dt; if (k.has('w')) v.add(f); if (k.has('s')) v.sub(f); if (k.has('d')) v.add(r); if (k.has('a')) v.sub(r); if (k.has('e')) v.y += 0.7; if (k.has('q')) v.y -= 0.7; v.multiplyScalar(sp); cam.position.add(v); c.target.add(v); }
-      const T = c.target; T.z = clamp(T.z, -500, 460); T.x = clamp(T.x, -330, 380); T.y = clamp(T.y, ground(T.z) - 3, ground(T.z) + 90); c.update(); const g = height(cam.position.x - riverX(cam.position.z), cam.position.z) + 1.6; if (cam.position.y < g) { cam.position.y = g; cam.lookAt(T); } this.focus.copy(T); this.u = this.guessU();
+      const k = this.keys, c = this.controls; if (this.follow) { const w = this.follow.getWorldPosition(new THREE.Vector3()), d = w.clone().sub(this.fp); this.fp.copy(w); cam.position.add(d); c.target.add(d); } if (k.size) { this.follow = null; const f = new THREE.Vector3(); cam.getWorldDirection(f); f.y = 0; f.normalize(); const r = new THREE.Vector3(-f.z, 0, f.x), v = new THREE.Vector3(), sp = clamp(cam.position.distanceTo(c.target) * 0.7, 14, 120) * dt; if (k.has('w')) v.add(f); if (k.has('s')) v.sub(f); if (k.has('d')) v.add(r); if (k.has('a')) v.sub(r); if (k.has('e')) v.y += 0.7; if (k.has('q')) v.y -= 0.7; v.multiplyScalar(sp); cam.position.add(v); c.target.add(v); }
+      const T = c.target; T.z = clamp(T.z, -500, 600); T.x = clamp(T.x, -330, 380); T.y = clamp(T.y, ground(T.z) - 3, ground(T.z) + 90); c.update(); const g = height(cam.position.x - riverX(cam.position.z), cam.position.z) + 1.6; if (cam.position.y < g) { cam.position.y = g; cam.lookAt(T); } this.focus.copy(T); this.u = this.guessU();
     }
   }
 }

@@ -33,7 +33,7 @@ class Builder {
 function waterGeometry() {
   const b = new Builder();
   // 1. 溪流主河道
-  const rows = []; for (let z = -470; z < 420; z += 2.5) rows.push(z); rows.push(DAM_Z - 0.05, DAM_Z + 0.05); for (let z = 420; z < 1400; z += 40) rows.push(z); for (let z = -1400; z < -470; z += 40) rows.push(z); rows.sort((a, c) => a - c);
+  const rows = []; for (let z = -470; z < 600; z += 2.5) rows.push(z); rows.push(DAM_Z - 0.05, DAM_Z + 0.05); for (let z = 600; z < 1400; z += 40) rows.push(z); for (let z = -1400; z < -470; z += 40) rows.push(z); rows.sort((a, c) => a - c);
   const cross = [-11.5, -9.5, -8, -6, -3, 0, 3, 6, 8, 9.5, 11.5]; let prev = null;
   for (const z of rows) {
     const tx = (riverX(z + 1) - riverX(z - 1)) / 2, tl = Math.hypot(tx, 1), after = z > DAM_Z ? Math.exp(-(z - DAM_Z) / 9) : 0;
@@ -62,7 +62,7 @@ function waterGeometry() {
       for (let i = pr ? 1 : 0; i <= n; i++) {
         const t = i / n, s = lerp(P[0], Q[0], t), z = lerp(P[1], Q[1], t), y = lerp(P[2], Q[2], t);
         const dx = (Q[0] - P[0]) / len, dz = (Q[1] - P[1]) / len, fall = clamp(slope * 2.2), sp = c.id === 'canal' ? 1.2 : 1.1 + fall * 2.5;
-        const row = [-0.62, -0.3, 0, 0.3, 0.62].map(u => { const S = s - dz * u * c.w, Z = z + dx * u * c.w; let dep = y - height(S, Z); if ((Math.abs(s) < 8.2 && z > -400) || PONDS.some(p => pondDist(p, s, z) < -1.2)) dep = -1; /* 匯入處淡出，避免接縫 */ return b.v(riverX(Z) + S, y, Z, dep, Math.max(fall, c.stone ? 0.35 : c.gravel ? 0.16 : 0.04), c.clean, c.id === 'inlet' ? smooth(40, 12, s) : 0, c.id === 'inlet' || c.id === 'gravel' ? 0.3 : 0.05, dx * sp, dz * sp); });
+        const row = [-0.62, -0.3, 0, 0.3, 0.62].map(u => { const S = s - dz * u * c.w, Z = z + dx * u * c.w; let dep = y - height(S, Z); if ((Math.abs(s) < 8.2 && z > -400) || PONDS.some(p => pondDist(p, s, z) < -1.2)) dep = -1; /* 匯入處淡出，避免接縫 */ return b.v(riverX(Z) + S, y, Z, dep, Math.max(fall, c.stone ? 0.35 : c.gravel ? 0.16 : 0.04), c.clean, c.id === 'inlet' ? smooth(40, 12, s) : 0, c.storm ?? (c.id === 'inlet' || c.id === 'gravel' ? 0.3 : 0.05), dx * sp, dz * sp); });
         if (pr) for (let q = 0; q < 4; q++) b.i.push(pr[q], pr[q + 1], row[q], row[q], pr[q + 1], row[q + 1]);
         pr = row;
       }
@@ -78,12 +78,12 @@ export class Water {
     this.material = new THREE.ShaderMaterial({
       uniforms: this.uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide,
       vertexShader: `
-        attribute float aDepth; attribute vec4 aData; attribute vec2 aFlow; uniform float uDam,uStorm,uTime;
+        attribute float aDepth; attribute vec4 aData; attribute vec2 aFlow; uniform float uDam,uStorm,uTime,uFlood;
         varying vec3 vW; varying float vD; varying vec4 vData; varying vec2 vF;
-        void main(){ vec3 p=position; float up=max(aData.z,0.)*uDam*1.3+aData.w*uStorm; p.y+=up+sin(p.x*.55+uTime*1.3)*cos(p.z*.42-uTime)*.025;
+        void main(){ vec3 p=position; float up=max(aData.z,0.)*uDam*1.3+aData.w*uStorm+step(.65,aData.w)*uFlood*1.55; p.y+=up+sin(p.x*.55+uTime*1.3)*cos(p.z*.42-uTime)*.025;
           vW=p; vD=aDepth+up; vData=aData; vData.x+=max(-aData.z,0.)*.95*uDam; /* 壩後白沫隨橡皮壩升降 */ vF=aFlow; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
       fragmentShader: `
-        uniform sampler2D uWave; uniform float uTime,uEra,uStorm; uniform vec3 uSunDir,uSunCol,uSkyTop,uSkyHor,uFogCol; uniform vec2 uFog;
+        uniform sampler2D uWave; uniform float uTime,uEra,uStorm,uNight; uniform vec3 uSunDir,uSunCol,uSkyTop,uSkyHor,uFogCol; uniform vec2 uFog;
         varying vec3 vW; varying float vD; varying vec4 vData; varying vec2 vF; ${FOG}
         void main(){
           vec2 p=vW.xz; vec2 fl=vF*(1.+uStorm*.9); float ph=uTime*.32; float a=fract(ph), b=fract(ph+.5); float w=abs(a-.5)*2.;
@@ -102,7 +102,7 @@ export class Water {
           vec3 c=mix(body,sky,F*mix(.45,.85,clean));
           float sp=pow(max(dot(R,uSunDir),0.),240.)*2.6+pow(max(dot(R,uSunDir),0.),30.)*.16; c+=uSunCol*sp*(1.-uStorm*.85)*mix(.35,1.,clean);
           float fn=q.z*.55+m.z*.55; float shore=(1.-smoothstep(.0,.26,vD))*.55; float foam=smoothstep(.72-.62*vData.x-shore*.3,.98-.45*vData.x,fn+vData.x*.18);
-          foam=max(foam*clamp(vData.x*1.5+shore+uStorm*.2,0.,1.),0.); vec3 fc=mix(vec3(.34,.29,.17),vec3(.86,.93,.93),clamp(clean*1.5,0.,1.)); c=mix(c,fc,foam*.88);
+          foam=max(foam*clamp(vData.x*1.5+shore+uStorm*.2,0.,1.),0.); vec3 fc=mix(vec3(.34,.29,.17),vec3(.86,.93,.93),clamp(clean*1.5,0.,1.)); c=mix(c,fc,foam*.88); c*=1.-.62*uNight*(1.-F*.6);
           // 過去：油膜與泡沫浮渣
           float scum=smoothstep(.56,.70,dt.z*.62+q.z*.42)*(1.-smoothstep(.12,.5,uEra)); c=mix(c,vec3(.27,.24,.15)*(.7+m.z*.5),scum*.75);
           float film=(1.-smoothstep(.1,.45,uEra))*F; c+=film*.035*smoothstep(.5,.62,dt.z)*(.5+.5*cos(6.28*(dt.z*2.6+vec3(0.,.33,.67))));
@@ -116,10 +116,10 @@ export class Water {
     this.fallMat = new THREE.ShaderMaterial({
       uniforms: this.uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide,
       vertexShader: `varying vec2 vUv; varying vec3 vW; attribute float aL; varying float vL; void main(){ vUv=uv; vL=aL; vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
-      fragmentShader: `uniform sampler2D uWave; uniform float uTime,uEra; uniform vec3 uFogCol; uniform vec2 uFog; varying vec2 vUv; varying vec3 vW; varying float vL; ${FOG}
+      fragmentShader: `uniform sampler2D uWave; uniform float uTime,uEra,uNight; uniform vec3 uFogCol; uniform vec2 uFog; varying vec2 vUv; varying vec3 vW; varying float vL; ${FOG}
         void main(){ float t=uTime; float a=texture2D(uWave,vec2(vUv.x*.21,vUv.y*.055-t*.17)).z, b=texture2D(uWave,vec2(vUv.x*.55+.3,vUv.y*.10-t*.27)).z;
           float n=a*.6+b*.6; float s=smoothstep(.38,.8,n); vec3 cl=mix(vec3(.22,.42,.42),vec3(.92,.97,.98),s); vec3 bd=mix(vec3(.06,.05,.03),vec3(.36,.31,.2),s);
-          vec3 c=mix(bd,cl,smoothstep(.15,.7,uEra)); float al=.5+.5*s; al*=smoothstep(0.,.06,vL)*mix(1.,smoothstep(1.,.9,vL),.5);
+          vec3 c=mix(bd,cl,smoothstep(.15,.7,uEra))*(1.-.78*uNight); float al=.5+.5*s; al*=smoothstep(0.,.06,vL)*mix(1.,smoothstep(1.,.9,vL),.5);
           c=mix(c,uFogCol,fogF(length(cameraPosition-vW))); gl_FragColor=vec4(c,al);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -145,7 +145,7 @@ export class Water {
       uniforms: { ...this.U, uG: { value: gravity }, uO: { value: opacity }, uOn: { value: 1 } }, transparent: true, depthWrite: false,
       vertexShader: `attribute vec3 aV,aL; uniform float uTime,uG,uOn,uPx; varying float vA; void main(){ float k=fract(uTime/aL.x+aL.y), t=k*aL.x; vec3 p=position+aV*t*uOn; p.y-=.5*uG*t*t*uOn;
         vA=(1.-k)*smoothstep(0.,.08,k)*uOn; vec4 m=modelViewMatrix*vec4(p,1.); gl_Position=projectionMatrix*m; gl_PointSize=min(aL.z*(1.+k*1.6)*uPx/-m.z,60.); }`,
-      fragmentShader: `uniform float uO; uniform vec3 uSkyHor; varying float vA; void main(){ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,.12,d)*vA*uO; if(a<.01) discard; gl_FragColor=vec4(mix(vec3(.95),uSkyHor,.25),a);
+      fragmentShader: `uniform float uO,uNight; uniform vec3 uSkyHor; varying float vA; void main(){ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,.12,d)*vA*uO; if(a<.01) discard; gl_FragColor=vec4(mix(vec3(.95),uSkyHor,.25)*(1.-.68*uNight),a);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`
@@ -172,11 +172,12 @@ export function buildSky(U) {
   const m = new THREE.ShaderMaterial({
     uniforms: U, side: THREE.BackSide, depthWrite: false,
     vertexShader: `varying vec3 vD; void main(){ vD=position; vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.); gl_Position=p.xyww; }`,
-    fragmentShader: `varying vec3 vD; uniform vec3 uSunDir,uSunCol,uSkyTop,uSkyHor; uniform float uTime,uStorm,uEra;
+    fragmentShader: `varying vec3 vD; uniform vec3 uSunDir,uSunCol,uSkyTop,uSkyHor; uniform float uTime,uStorm,uEra,uNight;
       float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); } float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
       float fb(vec2 p){ float a=.5,s=0.; for(int i=0;i<5;i++){ s+=a*n(p); p=p*2.03+7.; a*=.5; } return s; }
       void main(){ vec3 d=normalize(vD); vec3 c=mix(uSkyHor,uSkyTop,smoothstep(-.02,.36,d.y)); float s=max(dot(d,uSunDir),0.); c+=uSunCol*(pow(s,900.)*5.+pow(s,14.)*.13)*(1.-uStorm*.95);
-        if(d.y>.015){ vec2 p=d.xz/(d.y+.12)*1.15+uTime*.004; float k=fb(p), sh=fb(p+uSunDir.xz*.13); float cov=mix(.52,.22,uStorm); float a=smoothstep(cov,cov+.24,k)*smoothstep(.015,.16,d.y); vec3 cc=mix(vec3(1.02),vec3(.62,.69,.76),clamp((sh-.35)*1.7,0.,1.)); cc=mix(cc,vec3(.24,.27,.30),uStorm*.85); cc=mix(cc*vec3(.92,.85,.70),cc,uEra); c=mix(c,cc,a*mix(0.,.88,smoothstep(.0,.24,d.y))); }
+        if(d.y>.015){ vec2 p=d.xz/(d.y+.12)*1.15+uTime*.004; float k=fb(p), sh=fb(p+uSunDir.xz*.13); float cov=mix(.52,.22,uStorm); float a=smoothstep(cov,cov+.24,k)*smoothstep(.015,.16,d.y); vec3 cc=mix(vec3(1.02),vec3(.62,.69,.76),clamp((sh-.35)*1.7,0.,1.)); cc=mix(cc,vec3(.24,.27,.30),uStorm*.85); cc=mix(cc*vec3(.92,.85,.70),cc,uEra); cc=mix(cc,vec3(.05,.07,.12),uNight*.93); c=mix(c,cc,a*mix(0.,.88,smoothstep(.0,.24,d.y))); }
+        if(uNight>.01&&d.y>.02){ vec2 q=d.xz/(d.y+.35)*70.; vec2 id=floor(q), f=fract(q)-.5; float r=h(id); float st=step(.93,r)*smoothstep(.16,.02,length(f-(vec2(h(id+3.),h(id+9.))-.5)*.6)); c+=st*(.6+.4*sin(uTime*2.+r*90.))*uNight*(1.-uStorm)*smoothstep(.02,.2,d.y); }
         gl_FragColor=vec4(c,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

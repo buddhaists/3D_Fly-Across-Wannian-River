@@ -19,9 +19,9 @@ export function noise(x, y) {
 }
 
 /** 溪流中心線 x 座標 */
-export const riverX = z => { z = clamp(z, -520, 520); return 18 * Math.sin(z * 0.011) + 10 * Math.sin(z * 0.023 + 1); };
+export const riverX = z => { z = clamp(z, -520, 640); return 18 * Math.sin(z * 0.011) + 10 * Math.sin(z * 0.023 + 1); };
 /** 河岸地面高度：由北向南緩降（為了教學，坡度比實際誇張） */
-export const ground = z => 11 - 0.022 * clamp(z, -480, 480);
+export const ground = z => 11 - 0.022 * clamp(z, -480, 640);
 export const riverLevel = z => ground(z) - 2.4;
 export const DAM_Z = 215, DAM_RISE = 1.3;
 export const damWeight = z => (z <= DAM_Z ? smooth(130, DAM_Z, z) : 0);
@@ -34,7 +34,8 @@ export const PONDS = [
   { id: 'zl', s: 72, z: -314, a: 27, b: 27, clean: 0.76 },
   { id: 'hf', s: 86, z: -216, a: 43, b: 31, clean: 0.95 },
   { id: 'wn', s: -49, z: 44, a: 20, b: 15, clean: 0.92 },
-  { id: 'fx', s: 86, z: 266, a: 46, b: 36, clean: 0.88, storm: 0.55, level: 5.0 }
+  { id: 'fx', s: 86, z: 266, a: 46, b: 36, clean: 0.88, storm: 0.55, level: 5.0 },
+  { id: 'lp', s: 62, z: 508, a: 17, b: 12, clean: 0.9, storm: 0.4 }
 ];
 PONDS.forEach(p => { p.level ??= ground(p.z + p.b) - 0.35; p.storm ??= 0.12; });
 const L = Object.fromEntries(PONDS.map(p => [p.id, p.level]));
@@ -45,6 +46,11 @@ export const ISLANDS = [
   { s: 104, z: 262, r: 7.5, p: 'fx', stone: true }, { s: 86, z: 252, r: 4.5, p: 'fx', stone: true }, { s: 112, z: 281, r: 4, p: 'fx', stone: true }
 ];
 
+/** 舊紙漿廠地坑（世界座標 x 偏移、z、半寬、半深、深度） */
+export const PIT = { s: 108, z: 470, a: 16, b: 11, d: 5 };
+PIT.x = riverX(PIT.z) + PIT.s;
+
+const G = (s, z, d) => [s, z, ground(z) - d];
 /** 渠道：折線 [s, z, 水位]；gravel 為礫間水道 */
 export const CHANNELS = [
   { id: 'canal', w: 5, clean: 0.45, pts: [[62, -900, 22.2], [62, -480, 21.4], [66, -450, L.hj1 + 1.1], [68, -445.5, L.hj1 + 1.05], [68, -442.5, L.hj1]] },
@@ -55,7 +61,9 @@ export const CHANNELS = [
   { id: 'wnout', w: 3.6, clean: 0.96, gravel: true, pts: [[-46, 57, L.wn], [-40, 66, L.wn - 0.05], [-26, 73, L.wn - 0.2], [-13, 76, L.wn - 0.3], [-9.5, 76.5, L.wn - 0.45], [-7, 77, riverLevel(77) + 0.02], [-3, 77.5, riverLevel(77)]] },
   { id: 'inlet', w: 7, clean: 0.75, dam: 0, pts: [[4, 203, 5.32], [14, 205, 5.28], [30, 210, 5.2], [48, 222, 5.1], [58, 238, 5.0]] },
   { id: 'gravel', w: 7, clean: 0.95, gravel: true, pts: [[84, 299, 5.0], [84, 306, 4.98], [83, 309, 4.35], [78, 326, 4.25], [56, 330, 4.1], [52, 341, 4.0], [74, 350, 3.85], [72, 361, 3.7], [44, 364, 3.45], [38, 366, 3.4]] },
-  { id: 'steps', w: 10, clean: 1, stone: true, pts: [[40, 366, 3.4], [35, 368, 3.38], [34, 368.4, 2.72], [29, 370.4, 2.7], [28, 370.8, 2.04], [23, 372.8, 2.02], [22, 373.2, 1.36], [16.5, 375.4, 1.34], [15.5, 375.8, 0.72], [10.5, 377.8, 0.68], [9, 378.4, riverLevel(379) + 0.02], [3, 380, riverLevel(380)]] }
+  { id: 'steps', w: 10, clean: 1, stone: true, pts: [[40, 366, 3.4], [35, 368, 3.38], [34, 368.4, 2.72], [29, 370.4, 2.7], [28, 370.8, 2.04], [23, 372.8, 2.02], [22, 373.2, 1.36], [16.5, 375.4, 1.34], [15.5, 375.8, 0.72], [10.5, 377.8, 0.68], [9, 378.4, riverLevel(379) + 0.02], [3, 380, riverLevel(380)]] },
+  { id: 'yx', w: 5, clean: 0.86, storm: 0.45, pts: [G(-62, -900, 1.1), G(-62, -160, 1.1), G(-58, -130, 1.05), G(-51, -106, 1), G(-59, -80, 1), G(-51, -52, 1), G(-58, -24, 1), G(-56, -5, 1)] },
+  { id: 'shashe', w: 10, clean: 0.8, storm: 0.6, pts: [G(700, 566, 1.9), G(300, 552, 1.9), G(200, 545, 1.9), G(150, 538, 1.9), G(120, 545, 1.9), G(80, 562, 1.95), G(40, 577, 2.05), G(14, 584, 2.25), G(9, 585, 2.38), G(3, 586, 2.4)] }
 ];
 CHANNELS.forEach(c => { c.zmin = Math.min(...c.pts.map(p => p[1])) - 14; c.zmax = Math.max(...c.pts.map(p => p[1])) + 14; });
 
@@ -98,6 +106,7 @@ export function height(s, z) {
     const cut = lv - (c.gravel || c.stone ? 0.32 : 0.8) + (d < hw - 0.6 ? 0 : (d - hw + 0.6) * 0.85);
     h = Math.min(h, cut);
   }
+  if (Math.abs(z - PIT.z) < PIT.b && Math.abs(riverX(z) + s - PIT.x) < PIT.a) h = ground(PIT.z) - PIT.d;
   // 河道：市區為較陡的護岸，郊區為緩坡草岸
   const top = lerp(11.6, 9.2, city), bed = lerp(4, 6.6, city);
   if (a < top) h = Math.min(h, lerp(g - 4, g, Math.pow(clamp((a - bed) / (top - bed)), 0.85)));
@@ -116,8 +125,8 @@ export function buildTerrain(quality, uniforms) {
   for (let s = 138; s < 330; s += hi ? 4 : 6) sCols.push(s);
   for (let s = 330, d = 8; s < 1500; s += d, d = Math.min(d * 1.2, 80)) sCols.push(s);
   const S = [...sCols.slice(1).reverse().map(v => -v), ...sCols];
-  for (let z = -470; z <= 410; z += zs) zRows.push(z);
-  for (let z = 410 + zs, d = 5; z < 2600; z += d, d = Math.min(d * 1.2, 90)) zRows.push(z);
+  for (let z = -470; z <= 600; z += zs) zRows.push(z);
+  for (let z = 600 + zs, d = 5; z < 2600; z += d, d = Math.min(d * 1.2, 90)) zRows.push(z);
   for (let z = -470 - zs, d = 5; z > -2600; z -= d, d = Math.min(d * 1.2, 90)) zRows.unshift(z);
   const nx = S.length, nz = zRows.length, pos = new Float32Array(nx * nz * 3), col = new Float32Array(nx * nz * 3), uv = new Float32Array(nx * nz * 2);
   const g1 = C('#6d8747'), g2 = C('#a3a862'), g3 = C('#4c6b3b'), mud = C('#6b5b3e'), bed = C('#4c4a38'), stone = C('#8f8d80'), pave = C('#b9b2a2'), pave2 = C('#aea798'), sand = C('#b7a57c'), island = C('#7d8f52');

@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>飛越萬年溪｜屏東母親之河 3D 飛行教室</title>
-<meta name="description" content="沿著屏東市萬年溪，從上游濕地飛到下游復興公園的互動式 3D 教學網站：認識流域歷史與整治、濕地生態與護溪行動。">
+<title>飛越萬年溪｜海綿城市與濕地生態 3D 地景地圖</title>
+<meta name="description" content="沿著屏東市萬年溪，從上游濕地飛到下游縣民公園的互動式 3D 教學網站：流域歷史、海綿城市、濕地生態圖鑑與公民科學。">
 <meta name="theme-color" content="#12463f">
-<meta property="og:title" content="飛越萬年溪｜屏東母親之河 3D 飛行教室">
-<meta property="og:description" content="從「萬年臭」到水雉回家：一趟沿溪飛行的 3D 河川課。">
+<meta property="og:title" content="飛越萬年溪｜海綿城市與濕地生態 3D 地景地圖">
+<meta property="og:description" content="從溪上泛舟、萬年臭到海綿城市：一趟沿溪飛行的 3D 河川課。">
 <meta property="og:image" content="assets/preview.jpg">
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" href="./assets/icons/icon.svg" type="image/svg+xml">
@@ -34,6 +34,9 @@
 <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
 <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11h-9l-4 3.500V16H4z"/></symbol>
 <symbol id="i-up" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M19 14.500A8 8 0 0 1 9.500 5a8 8 0 1 0 9.500 9.500z"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600L7 7M17 17l1.400 1.400M5.600 18.400L7 17M17 7l1.400-1.400"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><circle cx="7" cy="15" r="4"/><circle cx="17" cy="15" r="4"/><path d="M11 14h2M4 13l2-7h3l1 6M20 13l-2-7h-3l-1 6"/></symbol>
 <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
 </defs></svg>
 
@@ -43,25 +46,27 @@
 <section id="intro" aria-labelledby="intro-title">
   <div class="intro-in">
     <h1 id="intro-title">飛越萬年溪</h1>
-    <p class="lead">從「萬年臭」到水雉回家，一趟沿著屏東母親之河的飛行課。</p>
+    <p class="lead">從溪上泛舟、萬年臭到海綿城市，沿著屏東母親之河飛一趟。</p>
     <div class="load" id="load"><div class="bar"><i id="load-bar"></i></div><span id="load-text" role="status">準備中…</span></div>
     <div class="go" id="go" hidden>
       <button class="btn main" id="start-auto"><svg><use href="#i-play"/></svg>開始語音飛越</button>
       <button class="btn" id="start-free">自己探索</button>
     </div>
-    <p class="fine">會播放聲音，建議戴耳機。全程約 7 分鐘，隨時可以暫停。</p>
+    <p class="fine">會播放聲音，建議戴耳機。五大航點，全程約 10 分鐘，隨時可以暫停。</p>
   </div>
 </section>
 
 <header id="top">
-  <button class="brand" id="brand" title="回到流域全景"><b>飛越萬年溪</b><span>屏東母親之河 3D 飛行教室</span></button>
-  <div id="era" class="paper" role="group" aria-label="時間軸：過去污染與整治重生">
-    <div class="era-track"><input type="range" id="era-range" min="0" max="1" step="0.01" value="1" aria-label="時間軸"><div class="era-stops" id="era-stops"></div></div>
+  <button class="brand" id="brand" title="回到流域全景"><b>飛越萬年溪</b><span>海綿城市與濕地生態 3D 地圖</span></button>
+  <div id="era" class="paper" role="group" aria-label="時間軸：過去、現在與未來">
+    <div class="era-track"><input type="range" id="era-range" min="0" max="5" step="0.01" value="4" aria-label="時間軸，由 1970 年前到 2027 年"><div class="era-stops" id="era-stops"></div></div>
   </div>
   <nav id="tools" aria-label="工具">
     <button class="ic" id="b-dash" title="監測儀表板" aria-label="監測儀表板"><svg><use href="#i-gauge"/></svg></button>
     <button class="ic wide" id="b-learn"><svg><use href="#i-book"/></svg><span>學習任務</span></button>
-    <button class="ic" id="b-codex" title="生態圖鑑" aria-label="生態圖鑑"><svg><use href="#i-bird"/></svg></button>
+    <button class="ic" id="b-codex" title="生態資料庫" aria-label="生態資料庫"><svg><use href="#i-bird"/></svg></button>
+    <button class="ic" id="b-sci" title="公民科學" aria-label="公民科學"><svg><use href="#i-eye"/></svg></button>
+    <button class="ic" id="b-night" title="夜間生態模式" aria-label="切換日夜" aria-pressed="false"><svg><use href="#i-moon"/></svg></button>
     <button class="ic" id="b-sound" title="環境音效" aria-label="環境音效" aria-pressed="true"><svg><use href="#i-sound"/></svg></button>
     <button class="ic" id="b-set" title="設定" aria-label="設定"><svg><use href="#i-gear"/></svg></button>
   </nav>
@@ -69,6 +74,7 @@
 
 <aside id="info" class="paper" aria-label="航點解說">
   <button class="info-head" id="info-head" aria-expanded="true" aria-controls="info-body"><span class="zone" id="info-zone"></span><h2 id="info-name"></h2><svg class="chev"><use href="#i-up"/></svg></button>
+  <div class="subs" id="subs" hidden></div>
   <div id="info-body">
     <div class="tabs" role="tablist" id="info-tabs">
       <button role="tab" data-k="know" aria-selected="true">認知</button><button role="tab" data-k="believe" aria-selected="false">信念</button><button role="tab" data-k="act" aria-selected="false">行動</button>
@@ -80,24 +86,40 @@
       <label class="rate">語速 <select id="v-rate" aria-label="語速"><option value="0.7">慢</option><option value="0.85">稍慢</option><option value="1">正常</option><option value="1.2">稍快</option><option value="1.45">快</option></select></label>
     </div>
   </div>
+  <div class="acts-now" id="acts" role="group" aria-label="現場操作"></div>
 </aside>
 
 <aside id="dash" class="paper" aria-label="監測儀表板">
-  <div class="dash-head"><h2>水質監測站</h2><span class="tag" title="數值用來呈現變化趨勢，不是官方監測資料">教學示意值</span></div>
-  <p class="where" id="d-where"></p>
-  <div class="big"><div><small>溶氧量 DO</small><b id="d-do">–</b><i>mg/L</i></div><div><small>濁度</small><b id="d-tu">–</b><i>NTU</i></div></div>
-  <p class="state" id="d-state"></p>
-  <div class="cmp" id="d-cmp">
-    <div class="cmp-row"><span>溶氧</span><div class="pair"><div class="b0"><i></i><em></em></div><div class="b1"><i></i><em></em></div></div></div>
-    <div class="cmp-row"><span>濁度</span><div class="pair"><div class="b0"><i></i><em></em></div><div class="b1"><i></i><em></em></div></div></div>
-    <p class="key"><span class="k0"></span><span id="k-a">淨化前</span> <span class="k1"></span><span id="k-b">淨化後</span><span id="d-note"></span></p>
+  <div class="dash-tabs" id="dash-tabs" role="tablist"><button role="tab" data-k="water">水文</button><button role="tab" data-k="sponge">海綿城市</button><button role="tab" data-k="life">生物</button></div>
+  <div data-p="water">
+    <div class="dash-head"><p class="where" id="d-where"></p><span class="tag" title="數值用來呈現變化趨勢，不是官方監測資料">教學示意值</span></div>
+    <div class="big"><div><small>溶氧量</small><b id="d-do">–</b><i>mg/L</i></div><div><small>濁度</small><b id="d-tu">–</b><i>NTU</i></div><div><small>水位</small><b id="d-lv">–</b><i>m</i></div></div>
+    <p class="state" id="d-state"></p>
+    <h3>溶氧量即時曲線</h3><canvas class="spark" id="c-do" role="img" aria-label="最近半分鐘的溶氧量曲線"></canvas>
+    <h3>溪流水位即時曲線</h3><canvas class="spark" id="c-lv" role="img" aria-label="最近半分鐘的水位曲線"></canvas>
+    <div class="cmp" id="d-cmp">
+      <div class="cmp-row"><span>溶氧</span><div class="pair"><div class="b0"><i></i><em></em></div><div class="b1"><i></i><em></em></div></div></div>
+      <div class="cmp-row"><span>濁度</span><div class="pair"><div class="b0"><i></i><em></em></div><div class="b1"><i></i><em></em></div></div></div>
+      <p class="key"><span class="k0"></span><span id="k-a">淨化前</span> <span class="k1"></span><span id="k-b">淨化後</span></p>
+    </div>
   </div>
-  <div class="flood">
-    <div class="tank" aria-hidden="true"><i id="f-fill"></i><u></u></div>
-    <div class="flood-t"><h3>滯洪水位計</h3><p><b id="f-num">35</b>% <span id="f-state"></span></p><p>橡皮壩：<strong id="f-dam">升起</strong></p></div>
+  <div data-p="sponge" hidden>
+    <h2>萬年濕地群</h2>
+    <div class="tank2"><p><span>蓄水量</span><b id="w-num">0</b> / 86,000 m³</p><div class="meter"><i id="w-fill"></i></div><small id="w-state"></small></div>
+    <div class="tank2"><p><span>今天已淨化</span><b id="w-today">0</b> <i id="w-unit">噸</i></p><small>以每日 3.5 萬噸平均換算到此刻</small></div>
+    <h2 class="sep">暴雨壓力測試 <span class="tag" title="集水面積、逕流係數與安全流量都是假設值">簡化模型</span></h2>
+    <div class="rains" id="rains" role="group" aria-label="24 小時雨量"></div>
+    <label class="tog"><input type="checkbox" id="s-sponge" checked>開啟濕地與 LID 海綿設施</label>
+    <button class="btn small main wide" id="b-storm" aria-pressed="false"><svg><use href="#i-rain"/></svg><span>開始暴雨測試</span></button>
+    <h3>溪流流量（m³/s）</h3><div class="hydro" id="hydro"></div>
+    <p class="key"><span class="l0"></span>沒有設施 <span class="l1"></span>有海綿設施</p><p class="hy-sum" id="hy-sum"></p>
+    <div class="damrow"><span>橡皮壩：<strong id="f-dam">升起</strong></span><button class="btn small" id="b-dam"><span>放倒橡皮壩</span></button></div>
   </div>
-  <div class="dash-btns"><button class="btn small" id="b-storm" aria-pressed="false"><svg><use href="#i-rain"/></svg><span>模擬豪雨</span></button><button class="btn small" id="b-dam"><span>放倒橡皮壩</span></button></div>
-  <button class="count" id="d-count"><span>生態圖鑑</span><b><i id="d-found">0</i> / <i id="d-total">10</i></b><div class="dots" id="d-dots"></div></button>
+  <div data-p="life" hidden>
+    <h2>濕地群調查種數</h2><div id="mini-taxa"></div>
+    <button class="btn small main wide" id="b-db">打開生態資料庫</button>
+    <button class="count" id="d-count"><span>我找到的生物</span><b><i id="d-found">0</i> / <i id="d-total">10</i></b><div class="dots" id="d-dots"></div></button>
+  </div>
 </aside>
 
 <div id="subtitle" role="status" aria-live="off" hidden></div>
@@ -109,7 +131,7 @@
   <div class="strip" id="strip">
     <svg id="profile" viewBox="0 0 1000 60" preserveAspectRatio="none" aria-hidden="true"></svg>
     <div id="plane" aria-hidden="true"><svg viewBox="0 0 34 22"><path d="M1 12C8 11 12 8 15 2c2 4 2 6 1 8 5-3 9-4 13-3l4 1.500-4 1.500c-4 5-10 8-17 7-3-.5-6-2-11-5z"/></svg></div>
-    <input type="range" id="scrub" min="0" max="8" step="0.01" value="0" aria-label="沿溪飛行進度">
+    <input type="range" id="scrub" min="0" max="10" step="0.01" value="0" aria-label="沿溪飛行進度">
     <div id="stops"></div>
   </div>
   <div class="alt"><small>飛行高度</small><b><i id="alt">0</i> m</b><small id="prog">0%</small></div>

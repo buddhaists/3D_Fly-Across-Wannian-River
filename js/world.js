@@ -2,11 +2,13 @@
  * world.js — 組裝整個流域場景：地形、水體、植栽、橋梁、公園設施、動物與人物
  */
 import * as THREE from 'three';
-import { place, riverX, ground, riverLevel, height, buildTerrain, ribbon, alongRiver, nearestPond, nearestChannel, pondDist, PONDS, ISLANDS, CHANNELS, DAM_Z, inCity, rng, noise, clamp, lerp, smooth } from './terrain.js';
+import { place, riverX, ground, riverLevel, height, buildTerrain, ribbon, alongRiver, nearestPond, nearestChannel, pondDist, PONDS, ISLANDS, CHANNELS, DAM_Z, PIT, inCity, rng, noise, clamp, lerp, smooth } from './terrain.js';
 import { Water, buildSky } from './water.js';
 import { Flora, part, merge, cyl, box, ball } from './flora.js';
 import { bird, owl, fish, person, cyclist, walkPose, idlePose, pedal, rod, skinMat } from './fauna.js';
-import { STATIONS } from './data.js';
+import { STATIONS, VIEWS } from './data.js';
+import { yongxin, countyPark, oldDays, sections } from './zones.js';
+import { Wildlife } from './wildlife.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const pond = id => PONDS.find(p => p.id === id);
@@ -14,9 +16,9 @@ const pond = id => PONDS.find(p => p.id === id);
 export class World {
   constructor(renderer, quality) {
     this.renderer = renderer; this.quality = quality; this.low = quality === 'low';
-    this.scene = new THREE.Scene(); this.picks = []; this.ticks = []; this.sites = []; this.state = { era: 1, dam: 1, storm: 0 };
+    this.scene = new THREE.Scene(); this.picks = []; this.ticks = []; this.sites = []; this.flags = []; this.folk = []; this.state = { t: 4, era: 1, clean: 1, old: 0, dam: 1, storm: 0, flood: 0, night: 0, fill: 0, q: 0 };
     this.U = {
-      uTime: { value: 0 }, uEra: { value: 1 }, uDam: { value: 1 }, uStorm: { value: 0 }, uPx: { value: 800 }, uFog: { value: new THREE.Vector2(220, 1500) },
+      uTime: { value: 0 }, uEra: { value: 1 }, uDam: { value: 1 }, uStorm: { value: 0 }, uNight: { value: 0 }, uFlood: { value: 0 }, uPx: { value: 800 }, uFog: { value: new THREE.Vector2(220, 1500) },
       uSunDir: { value: V(-0.55, 0.62, 0.42).normalize() }, uSunCol: { value: new THREE.Color(1, 0.93, 0.78) }, uSkyTop: { value: new THREE.Color() }, uSkyHor: { value: new THREE.Color() }, uFogCol: { value: new THREE.Color() }
     };
     this.scene.fog = new THREE.Fog(0xffffff, 220, 1500);
@@ -27,8 +29,9 @@ export class World {
     yield ['引入武洛溪的水', 0.3]; this.water = new Water(this.U); this.scene.add(this.water.group); this.rain = this.water.rain(this.low ? 700 : 1800); this.scene.add(this.rain);
     yield ['種下水社柳與白茅', 0.42]; this.flora = new Flora(this.U); this.scene.add(this.flora.group); this.plants();
     yield ['搭建橋梁與街道', 0.6]; this.roads(); this.city(); this.landscapeBridge(); this.boardwalk();
-    yield ['啟動濕地與公園水環境', 0.74]; this.wetlands(); this.wannianPark(); this.fuxingPark(); this.past();
-    yield ['邀請水鳥與鄰居', 0.86]; this.animals(); this.people();
+    yield ['啟動濕地與公園水環境', 0.74]; this.wetlands(); this.wannianPark(); this.fuxingPark(); this.past(); oldDays(this); sections(this);
+    yield ['打造永新公園與縣民公園', 0.8]; yongxin(this); countyPark(this); this.glows();
+    yield ['邀請水鳥與鄰居', 0.86]; this.animals(); this.people(); this.wild = new Wildlife(this);
     this.apply(); yield ['準備起飛', 0.96];
   }
 
@@ -42,8 +45,8 @@ export class World {
       const p = [], c = [], id = [], n = 130; for (let i = 0; i <= n; i++) { const z = -2300 + i / n * 4600, e = Math.exp(-Math.pow((z + 250) / 950, 2)); let h = hMax * (0.42 + 0.58 * e) * (0.62 + 0.5 * noise(i * 0.13 + seed, 1) + 0.16 * noise(i * 0.55 + seed, 4)); p.push(x0 + 160 * noise(i * 0.1, seed), -10, z, x0 + 260, h, z); c.push(shade + 0.13, 0, 0, shade, 0, 0); if (i < n) { const o = i * 2; id.push(o, o + 2, o + 1, o + 1, o + 2, o + 3); } }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('aS', new THREE.Float32BufferAttribute(c, 3)); g.setIndex(id);
       const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: this.U, side: THREE.DoubleSide, vertexShader: 'attribute vec3 aS; varying float s; varying vec3 w; void main(){ s=aS.x; w=position; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }',
-        fragmentShader: `uniform vec3 uFogCol; uniform float uStorm; varying float s; varying vec3 w; float h(vec2 p){ return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5); } float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
-          void main(){ float r=n(vec2(w.z*.016+w.y*.012,w.y*.007))*.6+n(vec2(w.z*.05-w.y*.03,w.y*.02))*.4; vec3 c=mix(vec3(.10,.22,.27),vec3(.24,.38,.40),r); c=mix(c,uFogCol,clamp(s+uStorm*.3+(1.-smoothstep(0.,130.,w.y))*.35,0.,1.)); gl_FragColor=vec4(c,1.);
+        fragmentShader: `uniform vec3 uFogCol; uniform float uStorm,uNight; varying float s; varying vec3 w; float h(vec2 p){ return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5); } float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
+          void main(){ float r=n(vec2(w.z*.016+w.y*.012,w.y*.007))*.6+n(vec2(w.z*.05-w.y*.03,w.y*.02))*.4; vec3 c=mix(vec3(.10,.22,.27),vec3(.24,.38,.40),r); c*=1.-.75*uNight; c=mix(c,uFogCol,clamp(s+uStorm*.3+(1.-smoothstep(0.,130.,w.y))*.35,0.,1.)); gl_FragColor=vec4(c,1.);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
           }` })); m.frustumCulled = false; this.scene.add(m);
@@ -52,14 +55,17 @@ export class World {
   }
   /** 建立場景物件群組；stage 決定它在時間軸哪一階段出現 */
   site(s, z, { y, stage = 'always', rot = 0 } = {}) { const g = new THREE.Group(); g.position.set(riverX(z) + s, y ?? ground(z), z); g.rotation.y = rot; this.scene.add(g); this.sites.push({ g, stage }); return g; }
+  /** 使用世界座標的群組；所屬年代才顯示 */
+  flagged(stage) { const g = new THREE.Group(); this.scene.add(g); this.flags.push({ g, stage }); return g; }
   solid(parts, parent = this.scene, shadow = true) { const m = new THREE.Mesh(merge(parts), skinMat); m.castShadow = shadow; m.receiveShadow = true; parent.add(m); return m; }
   pick(obj, r, kind, id, dy = 0) { this.picks.push({ obj, r, kind, id, dy }); }
 
   /* ---------- 植栽 ---------- */
   sight(s, z, r = 9) { // 避免樹木擋住各航點的鏡頭
-    for (const st of STATIONS) { if (st.id === 'overview') continue; const { cam: a, target: b } = st, dx = b.s - a.s, dz = b.z - a.z, t = clamp(((s - a.s) * dx + (z - a.z) * dz) / (dx * dx + dz * dz), -0.12, 1); if (Math.hypot(s - a.s - dx * t, z - a.z - dz * t) < r + 9 * Math.max(0, t)) return true; } return false;
+    for (const st of [...STATIONS, ...Object.values(VIEWS)]) { if (st.id === 'overview') continue; const { cam: a, target: b } = st, dx = b.s - a.s, dz = b.z - a.z, t = clamp(((s - a.s) * dx + (z - a.z) * dz) / (dx * dx + dz * dz), -0.12, 1); if (Math.hypot(s - a.s - dx * t, z - a.z - dz * t) < r + 9 * Math.max(0, t)) return true; } return false;
   }
   blocked(s, z, m = 3) {
+    if ((s < -25 && s > -84 && z > -126 && z < -2) || (s > 30 && s < 168 && z > 428 && z < 536)) return true; // 永新公園、縣民公園另行配置
     const c = inCity(z), a = Math.abs(s); if (nearestPond(s, z)[0] < m) return true; const [d, q] = nearestChannel(s, z); if (q && d < q.w / 2 + m * 0.7) return true;
     if (a < 11 || (a > 12.4 && a < 17.2)) return true; if (s > 21 && s < 31 && z > -158) return true; if (s < -85 && s > -96 && c > 0.1) return true; if (c > 0.2 && (s > 31 || s < -84)) return true; if (Math.abs(Math.abs(z) - 130) < 6) return true; return false;
   }
@@ -80,11 +86,11 @@ export class World {
     // 濕地植物
     const W = { reed: [], pistia: [], lily: [], cogon: [], willow: [] }, P = { reed: [], lily: [], pistia: [], round: [], flower: [], bush: [] };
     for (const p of PONDS) {
-      const park = p.id === 'fx' || p.id === 'wn', T = park ? P : W, n = p.a * p.b * (park ? 1.1 : 1.5) * q;
+      const park = ['fx', 'wn', 'lp'].includes(p.id), T = park ? P : W, n = p.a * p.b * (park ? 1.1 : 1.5) * q;
       for (let i = 0; i < n; i++) {
         const s = p.s + (r() * 2 - 1) * p.a * 1.1, z = p.z + (r() * 2 - 1) * p.b * 1.1, d = pondDist(p, s, z), h = height(s, z) - p.level; const [cd, cq] = nearestChannel(s, z); if (cq && cd < cq.w / 2 + 1) continue;
         if (d > -3.2 && d < 0.5 && h > -1.2 && h < 0.35 && noise(s * 0.2, z * 0.2) > (park ? 0.5 : 0.34)) T.reed.push(at(s, z, 0.7 + r() * 0.5));
-        else if (h < -0.9 && r() < 0.6) { const f = { p: V(riverX(z) + s, p.level, z), s: 0.9 + r() * 0.6, r: r() * 6.28 }, m = noise(s * 0.12 + 3, z * 0.12); if ((p.id === 'hj1' || p.id === 'hj2') && m > 0.5) W.pistia.push(f); else if ((p.id === 'hf' || p.id === 'zl') && m > 0.52) W.lily.push(f); else if (p.id === 'fx' && m > 0.72 && s > 96) P.lily.push(f); else if (p.id === 'wn' && m > 0.6 && s < -56) P.pistia.push(f); }
+        else if (h < -0.9 && r() < 0.6) { const f = { p: V(riverX(z) + s, p.level, z), s: 0.9 + r() * 0.6, r: r() * 6.28 }, m = noise(s * 0.12 + 3, z * 0.12); if ((p.id === 'hj1' || p.id === 'hj2') && m > 0.5) W.pistia.push(f); else if ((p.id === 'hf' || p.id === 'zl') && m > 0.52) W.lily.push(f); else if ((p.id === 'fx' && m > 0.72 && s > 96) || (p.id === 'lp' && m > 0.42)) P.lily.push(f); else if (p.id === 'wn' && m > 0.6 && s < -56) P.pistia.push(f); }
         else if (h > 0.25 && d < -3 && r() < 0.35) (park ? P.bush : W.reed).push(at(s, z, 0.7 + r() * 0.4));
       }
     }
@@ -108,13 +114,13 @@ export class World {
     const add = geo => g.push(geo);
     add(ribbon(alongRiver(26, -156, 900, 2).map(([s, z]) => [s, z, ground(z) + 0.1 + hump(z)]), 7.4, '#5f6365')); add(ribbon(alongRiver(26, -156, 900, 2).map(([s, z]) => [s, z, ground(z) + 0.125 + hump(z)]), 0.22, '#e7dfb8'));
     add(ribbon(alongRiver(-90, -156, 170, 4), 7.4, '#5f6365', { flat: false, lift: 0.16 }));
-    add(ribbon(alongRiver(-15, -800, 900, 2), 3, '#b5674a')); add(ribbon(alongRiver(14.7, -156, 900, 2), 3, '#b5674a'));
-    add(ribbon(alongRiver(-15, -800, 900, 2).map(([s, z]) => [s, z, ground(z) + 0.1]), 0.1, '#f3ead0')); add(ribbon(alongRiver(14.7, -156, 900, 2).map(([s, z]) => [s, z, ground(z) + 0.1]), 0.1, '#f3ead0'));
+    const bk = []; bk.push(ribbon(alongRiver(-15, -800, 900, 2), 3, '#b5674a'), ribbon(alongRiver(14.7, -156, 900, 2), 3, '#b5674a')); // 自行車道在 1970 年以前不出現
+    bk.push(ribbon(alongRiver(-15, -800, 900, 2).map(([s, z]) => [s, z, ground(z) + 0.1]), 0.1, '#f3ead0'), ribbon(alongRiver(14.7, -156, 900, 2).map(([s, z]) => [s, z, ground(z) + 0.1]), 0.1, '#f3ead0'));
     for (const z of [-130, 130]) { const pts = []; for (let s = -420; s <= 420; s += 6) pts.push([s, z, Math.max(ground(z), Math.abs(s) > 20 ? height(s, z) : 0) + 0.14]); add(ribbon(pts, 8, '#64686a')); }
     // 池畔步道
     this.loops = {}; for (const [id, off, c] of [['hf', 7.5, '#c9b48c'], ['fx', 7, '#d3c4a2'], ['zl', 7, '#c9b48c']]) { const p = pond(id), pts = []; for (let i = 0; i <= 90; i++) { const a = i / 90 * 6.2832, s = p.s + Math.sign(Math.cos(a)) * Math.pow(Math.abs(Math.cos(a)), 0.67) * (p.a + off), z = p.z + Math.sign(Math.sin(a)) * Math.pow(Math.abs(Math.sin(a)), 0.67) * (p.b + off); pts.push([s, z, Math.max(height(s, z), p.level + 0.55) + 0.16]); } for (let k = 0; k < 4; k++) { const y = pts.map(q => q[2]); pts.forEach((q, i) => (q[2] = Math.max(q[2], (y[(i + 89) % 90] + y[i % 90] + y[(i + 1) % 90]) / 3))); } pts[90][2] = pts[0][2]; this.loops[id] = pts; add(ribbon(pts, 2.6, c)); }
-    const m = new THREE.Mesh(merge(g), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); m.receiveShadow = true; this.scene.add(m);
-    this.railing(alongRiver(-9.8, -135, 128, 3)); this.railing(alongRiver(10.4, 140, 196, 3)); for (const z of [-134, -126, 126, 134]) this.railing([-14, -9, -4, 1, 6, 11, 14].map(s => [s, z, ground(z) + 0.14]), '#e9e6da');
+    const m = new THREE.Mesh(merge(g), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); m.receiveShadow = true; this.scene.add(m); const bm = new THREE.Mesh(merge(bk), m.material); bm.receiveShadow = true; this.flagged('modern').add(bm);
+    this.railing(alongRiver(-9.8, -135, 128, 3), undefined, this.flagged('modern')); this.railing(alongRiver(10.4, 140, 196, 3)); for (const z of [-134, -126, 126, 134]) this.railing([-14, -9, -4, 1, 6, 11, 14].map(s => [s, z, ground(z) + 0.14]), '#e9e6da');
   }
   railing(pts, color = '#5f7f78', parent) {
     const p = []; pts.forEach(([s, z, y], i) => { const Y = y ?? ground(z); const a = [riverX(z) + s, Y, z]; p.push(rod(a, [a[0], Y + 1.05, z], 0.045, color, 5)); if (i) { const [ps, pz, py] = pts[i - 1], PY = py ?? ground(pz); for (const h of [0.55, 1.05]) p.push(rod([riverX(pz) + ps, PY + h, pz], [a[0], Y + h, z], 0.032, color, 4)); } }); return this.solid(p, parent);
@@ -122,9 +128,11 @@ export class World {
   city() {
     const cv = document.createElement('canvas'); cv.width = 128; cv.height = 256; const x = cv.getContext('2d'); x.fillStyle = '#f2f0ea'; x.fillRect(0, 0, 128, 256); const wr = rng(4);
     for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { const X = i * 64, Y = j * 128; x.fillStyle = '#d9d5ca'; x.fillRect(X, Y + 118, 64, 10); x.fillStyle = wr() < 0.5 ? '#5d7f8c' : '#46616d'; x.fillRect(X + 12, Y + 28, 40, 56); x.fillStyle = 'rgba(255,255,255,.35)'; x.fillRect(X + 14, Y + 30, 12, 52); x.fillStyle = '#eceae3'; x.fillRect(X + 31, Y + 28, 3, 56); if (wr() < 0.6) { x.fillStyle = '#c4c4bd'; x.fillRect(X + 20, Y + 90, 24, 15); x.fillStyle = '#8b8f8d'; x.fillRect(X + 23, Y + 93, 12, 9); } else { x.strokeStyle = '#9a9f9b'; x.lineWidth = 2; for (let k = 0; k < 6; k++) { x.beginPath(); x.moveTo(X + 10 + k * 9, Y + 62); x.lineTo(X + 10 + k * 9, Y + 86); x.stroke(); } } }
+    const ev = document.createElement('canvas'); ev.width = 128; ev.height = 256; const ex = ev.getContext('2d'); ex.fillStyle = '#000'; ex.fillRect(0, 0, 128, 256); [[0, 0, '#ffd98a'], [1, 1, '#ffe9bd']].forEach(([i, j, c]) => { ex.fillStyle = c; ex.fillRect(i * 64 + 12, j * 128 + 28, 40, 56); }); const etex = new THREE.CanvasTexture(ev); etex.wrapS = etex.wrapT = THREE.RepeatWrapping; etex.colorSpace = THREE.SRGBColorSpace;
     const tex = new THREE.CanvasTexture(cv); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-    const r = rng(9), walls = [], extra = [], tint = ['#f1e6d2', '#e8d6bd', '#dfe3de', '#f3efe6', '#e6c9b1', '#cfd9d6', '#ead9c9', '#d8c7a7'];
+    const r = rng(9), low = [], high = [], lowX = [], highX = [], tint = ['#f1e6d2', '#e8d6bd', '#dfe3de', '#f3efe6', '#e6c9b1', '#cfd9d6', '#ead9c9', '#d8c7a7'];
     const build = (s, z, w, d, fl) => {
+      const walls = fl > 3 || z > 430 ? high : low, extra = fl > 3 || z > 430 ? highX : lowX;
       const X = riverX(z) + s, y = height(s, z) - 0.6, h = fl * 3.3 + 0.8, g = new THREE.BoxGeometry(w, h, d), uv = g.attributes.uv, n = g.attributes.normal; for (let i = 0; i < uv.count; i++) { if (Math.abs(n.getY(i)) > 0.5) uv.setXY(i, 0.02, 0.02); else uv.setXY(i, uv.getX(i) * Math.round((Math.abs(n.getX(i)) > 0.5 ? d : w) / 3.2) / 2, uv.getY(i) * fl / 2); }
       const u2 = g.toNonIndexed().attributes.uv.clone(), o = part(g, tint[r() * tint.length | 0], { p: [X, y + h / 2, z] }); o.setAttribute('uv', u2); walls.push(o); const top = y + h;
       const k = r(); if (k < 0.45) { extra.push(part(box(w * 0.62, 0.15, d * 0.7), ['#4f8a6c', '#b0503c', '#7d8f97', '#3f6f8c'][r() * 4 | 0], { p: [X, top + 2, z], r: [0, 0, 0.07] }), part(box(w * 0.55, 2, d * 0.6), '#d8d4c8', { p: [X, top + 1, z] })); } else extra.push(part(box(w, 0.6, 0.2), '#e6e2d6', { p: [X, top + 0.3, z + d / 2 - 0.1] }), part(box(w, 0.6, 0.2), '#e6e2d6', { p: [X, top + 0.3, z - d / 2 + 0.1] }));
@@ -135,15 +143,16 @@ export class World {
     for (let i = 0; i < 70; i++) { const s = -70 - r() * 190, z = 175 + r() * 270; if (this.sight(s, z, 20)) continue; build(s, z, 7 + r() * 4, 7 + r() * 4, 1 + r() * 3 | 0); }
     for (let i = 0; i < (this.low ? 45 : 95); i++) { const s = 168 + r() * 200, z = 172 + r() * 300; build(s, z, 8 + r() * 4, 8 + r() * 4, 1 + r() * 4 | 0); }
     for (let i = 0; i < 34; i++) { const s = (r() < 0.6 ? -1 : 1), z = -440 + r() * 270; build(s < 0 ? -75 - r() * 190 : 185 + r() * 160, z, 8 + r() * 5, 8 + r() * 4, 1 + r() * 2 | 0); }
-    const m = new THREE.Mesh(merge(walls), new THREE.MeshLambertMaterial({ map: tex, vertexColors: true })); m.castShadow = m.receiveShadow = true; this.scene.add(m); this.solid(extra);
-    const lamps = []; for (let z = -120; z < 470; z += 24) for (const s of [-17.6, 17.4]) { const c = place(s, z, 0, true).toArray(); lamps.push(rod(c, [c[0], c[1] + 4.4, c[2]], 0.055, '#46544f', 6), part(cyl(0.3, 0.1, 0.26, 10), '#f7edc9', { p: [c[0], c[1] + 4.45, c[2]] })); } this.solid(lamps);
+    this.wallMat = new THREE.MeshLambertMaterial({ map: tex, vertexColors: true, emissive: '#ffffff', emissiveMap: etex, emissiveIntensity: 0 });
+    for (const [w, x, stage] of [[low, lowX, 'always'], [high, highX, 'modern']]) { const g = this.flagged(stage), m = new THREE.Mesh(merge(w), this.wallMat); m.castShadow = m.receiveShadow = true; g.add(m); this.solid(x, g); } // 高樓在 1970 年以前不出現
+    const lamps = []; this.lamps = []; for (let z = -120; z < 470; z += 24) for (const s of [-17.6, 17.4]) { const c = place(s, z, 0, true).toArray(); this.lamps.push([c[0], c[1] + 4.4, c[2], 0]); lamps.push(rod(c, [c[0], c[1] + 4.4, c[2]], 0.055, '#46544f', 6), part(cyl(0.3, 0.1, 0.26, 10), '#f7edc9', { p: [c[0], c[1] + 4.45, c[2]] })); } this.solid(lamps, this.flagged('modern'));
   }
   landscapeBridge() {
-    const g = this.site(0, -60), p = [], W = 17, deck = x => 0.25 + 2.1 * (1 - (x / W) ** 2), col = '#f7f5ef';
+    const g = this.site(0, -60, { stage: 'modern' }), p = [], W = 17, deck = x => 0.25 + 2.1 * (1 - (x / W) ** 2), col = '#f7f5ef';
     for (let i = 0; i < 34; i++) { const a = -W + i, b = a + 1, y = (deck(a) + deck(b)) / 2, an = Math.atan2(deck(b) - deck(a), 1); p.push(part(box(1.06, 0.28, 4.6), '#e9e2d2', { p: [a + 0.5, y, 0], r: [0, 0, an] }), part(box(1.06, 0.05, 3.7), i % 2 ? '#c08a5a' : '#b67f50', { p: [a + 0.5, y + 0.17, 0], r: [0, 0, an] })); }
     // 傾斜的雙拱與放射狀吊索
     for (const sd of [-1, 1]) {
-      const arch = u => V(-W + 2 * W * u, 0.2 + Math.sin(u * Math.PI) * 11.5, sd * (2.6 + Math.sin(u * Math.PI) * 2.6)), pts = []; for (let i = 0; i <= 40; i++) pts.push(arch(i / 40));
+      const arch = u => V(-W + 2 * W * u, 0.2 + Math.sin(u * Math.PI) * 11.5, sd * (2.6 + Math.sin(u * Math.PI) * 2.6)), pts = []; for (let i = 0; i <= 40; i++) { pts.push(arch(i / 40)); if (i % 2 === 0) { const q = arch(i / 40); (this.archPts ??= []).push([g.position.x + q.x, g.position.y + q.y, g.position.z + q.z, 1 + i / 40 + (sd > 0 ? 1 : 0)]); } }
       p.push(part(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 70, 0.34, 10), sd < 0 ? '#e2687a' : col));
       for (let i = 3; i <= 27; i++) { const u = i / 30, a = arch(u), x = -W + 2 * W * u; p.push(rod(a.toArray(), [x * 0.94, deck(x * 0.94) + 0.1, sd * 2.25], 0.032, '#dfe6e6', 4)); }
       for (let i = 0; i <= 17; i++) { const x = -W + i * 2; p.push(rod([x, deck(x), sd * 2.2], [x, deck(x) + 1.15, sd * 2.2], 0.04, col, 5)); if (i) for (const h of [0.6, 1.15]) p.push(rod([x - 2, deck(x - 2) + h, sd * 2.2], [x, deck(x) + h, sd * 2.2], 0.03, col, 4)); }
@@ -153,7 +162,7 @@ export class World {
   }
   boardwalk() { // 懸臂棧道：由護岸挑出、懸在水面上方
     const p = [], out = [], y = z => ground(z) - 0.15; for (let z = -46; z < 100; z += 0.62) p.push(part(box(3, 0.09, 0.54), (z * 10 | 0) % 3 ? '#a9784c' : '#9a6b42', { p: [riverX(z) + 7.9, y(z), z] }));
-    for (let z = -45; z < 100; z += 5) { const x = riverX(z), Y = y(z); p.push(rod([x + 9.6, Y - 0.12, z], [x + 6.4, Y - 0.12, z], 0.09, '#50605c'), rod([x + 9.1, Y - 1.5, z], [x + 6.8, Y - 0.14, z], 0.08, '#50605c')); out.push([6.45, z, Y]); } this.solid(p); this.railing(out, '#4f6f69');
+    for (let z = -45; z < 100; z += 5) { const x = riverX(z), Y = y(z); p.push(rod([x + 9.6, Y - 0.12, z], [x + 6.4, Y - 0.12, z], 0.09, '#50605c'), rod([x + 9.1, Y - 1.5, z], [x + 6.8, Y - 0.14, z], 0.08, '#50605c')); out.push([6.45, z, Y]); } const g = this.flagged('modern'); this.solid(p, g); this.railing(out, '#4f6f69', g);
   }
   pavilion(g, w = 5, col = '#8f4a34') { const p = [part(box(w, 0.25, w), '#cbbd9d', { p: [0, 0.12, 0] }), part(new THREE.ConeGeometry(w * 0.86, 1.7, 4), col, { p: [0, 4, 0], r: [0, Math.PI / 4, 0] })]; for (const a of [-1, 1]) for (const b of [-1, 1]) p.push(part(cyl(0.12, 0.12, 3.1), '#7b5a3d', { p: [a * w * 0.4, 1.7, b * w * 0.4] })); for (const a of [-1, 1]) p.push(part(box(0.5, 0.12, w * 0.6), '#a77b4d', { p: [a * w * 0.32, 0.65, 0] })); return this.solid(p, g); }
   board(g, x, z, rot, color = '#2f6b63') { this.solid([part(box(1.9, 1.15, 0.09), color, { p: [x, 1.45, z], r: [0, rot, 0] }), part(box(1.65, 0.9, 0.11), '#f4eedb', { p: [x, 1.45, z], r: [0, rot, 0] }), rod([x - 0.7 * Math.cos(rot), 0, z + 0.7 * Math.sin(rot)], [x - 0.7 * Math.cos(rot), 1.4, z + 0.7 * Math.sin(rot)], 0.05, '#6b5136'), rod([x + 0.7 * Math.cos(rot), 0, z - 0.7 * Math.sin(rot)], [x + 0.7 * Math.cos(rot), 1.4, z - 0.7 * Math.sin(rot)], 0.05, '#6b5136')], g); }
@@ -217,6 +226,14 @@ export class World {
     this.railing([356, 360, 364, 368, 372, 376, 380, 384, 388, 392].map(z => [16.4, z]), '#5f7f78'); this.railing([194, 198, 202, 206, 210, 214, 218].map(z => [16.4, z]), '#5f7f78');
   }
 
+  /** 夜間燈光：路燈光暈、地面光斑與景觀橋彩燈 */
+  glows() {
+    const all = [...this.lamps, ...this.archPts], g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(all.flatMap(p => p.slice(0, 3)), 3)); g.setAttribute('aK', new THREE.Float32BufferAttribute(all.map(p => p[3]), 1));
+    const pts = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: this.U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: `attribute float aK; uniform float uNight,uPx,uTime; varying vec3 vC; void main(){ vec3 rb=.55+.45*cos(6.28*(aK*.8+uTime*.05+vec3(0.,.33,.67))); vC=mix(vec3(1.,.78,.45),rb,step(.5,aK))*uNight; vec4 m=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*m; gl_PointSize=min(mix(3.4,1.7,step(.5,aK))*uPx/-m.z,140.); }`, fragmentShader: `varying vec3 vC; void main(){ float d=length(gl_PointCoord-.5)*2.; float a=pow(max(0.,1.-d),2.6)+.9*smoothstep(.2,.05,d); gl_FragColor=vec4(vC*a,1.); }` })); pts.frustumCulled = false; pts.renderOrder = 7;
+    const im = new THREE.InstancedMesh(new THREE.CircleGeometry(5.5, 20).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: this.U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, vertexShader: 'varying vec2 v; void main(){ v=position.xz/5.5; gl_Position=projectionMatrix*viewMatrix*instanceMatrix*vec4(position,1.); }', fragmentShader: 'uniform float uNight; varying vec2 v; void main(){ float a=pow(max(0.,1.-length(v)),1.6); gl_FragColor=vec4(vec3(.42,.28,.12)*a*uNight,1.); }' }), this.lamps.length); this.lamps.forEach((p, i) => im.setMatrixAt(i, new THREE.Matrix4().makeTranslation(p[0], p[1] - 4.18, p[2]))); im.frustumCulled = false; im.renderOrder = 3;
+    const G = this.flagged('modern'); G.add(pts, im); this.ticks.push(() => (pts.visible = im.visible = this.state.night > 0.02));
+  }
+
   /* ---------- 過去的污染樣貌 ---------- */
   past() {
     const r = rng(15); for (const [s, z] of [[-9, -118], [9, -92], [-9, -36], [9, 18], [-9, 60], [9, 104], [-9, 118]]) { const g = this.site(s, z, { y: ground(z) - 1.1, stage: 'bad', rot: s < 0 ? Math.PI / 2 : -Math.PI / 2 }); this.solid([part(new THREE.CylinderGeometry(0.75, 0.75, 2.6, 16, 1, true), '#8a877d', { r: [Math.PI / 2, 0, 0], p: [0, 0, 0] }), part(new THREE.CircleGeometry(0.72, 16), '#14110d', { p: [0, 0, 0.9] })], g); const f = this.water.fall(1.05, 1.4, 1); f.position.set(0, -0.25, 1.2); g.add(f); }
@@ -228,7 +245,7 @@ export class World {
   /* ---------- 動物 ---------- */
   animals() {
     const r = rng(31), hf = pond('hf'), K = 2.3; this.fauna = [];
-    const stand = (kind, id, s, z, y, opt = {}) => { const g = this.site(s, z, { y, stage: opt.stage ?? 'wet', rot: opt.rot ?? r() * 6.28 }), b = kind === 'owl' ? owl() : bird(kind); b.scale.setScalar(opt.k ?? K); g.add(b); this.pick(g, 1.6, 'species', id, 1); const o = { g, b, t: r() * 9, x0: g.position.x, z0: g.position.z, a: g.rotation.y, walk: opt.walk ?? 0, swim: opt.swim, y }; this.fauna.push(o); return o; };
+    const stand = (kind, id, s, z, y, opt = {}) => { const g = this.site(s, z, { y, stage: opt.stage ?? 'wet', rot: opt.rot ?? r() * 6.28 }), b = kind === 'owl' ? owl() : bird(kind); b.scale.setScalar(opt.k ?? K); g.add(b); this.pick(g, 1.6, 'species', id, 1); const o = { g, b, t: r() * 9, x0: g.position.x, z0: g.position.z, a: g.rotation.y, walk: opt.walk ?? 0, swim: opt.swim, y, stage: opt.stage }; this.fauna.push(o); return o; };
     for (const [s, z] of [[60, -231], [70, -216], [88, -231], [76, -206], [96, -222]]) stand('jacana', 'jacana', s, z, hf.level + 0.08, { walk: 1.3 });
     const h1 = pond('hj1'), h2 = pond('hj2'); for (const [s, z] of [[52, -415], [56, -410], [97, -414], [60, -436]]) stand('stilt', 'stilt', s, z, h1.level - 0.35, { walk: 1.6 }); for (const [s, z] of [[50.5, -386], [53, -389.5]]) stand('snipe', 'snipe', s, z, Math.max(height(s, z), h2.level - 0.1) + 0.02, { walk: 0.5 });
     const ow = stand('owl', 'owl', 104.5, -318, height(104.5, -318), { k: 2.2, rot: -1.7 }); this.owl = ow; stand('owl', 'owl', 106.6, -321, height(106.6, -321), { k: 1.7, rot: -1.5 });
@@ -247,12 +264,13 @@ export class World {
 
   /* ---------- 人物 ---------- */
   people() {
-    this.folk = []; this.walkers = []; this.riders = [];
+    this.walkers = []; this.riders = [];
     const talk = (id, s, z, y, rot, o, stage = 'always') => { const g = this.site(s, z, { y: y ?? height(s, z), stage, rot }), p = person(o); p.scale.multiplyScalar(1.25); g.add(p); this.pick(g, 1.7, 'person', id, 1.2); this.folk.push({ id, g, p, a: rot }); return p; };
     talk('guide', 40, -404, undefined, -2.2, { top: '#e7e0c8', vest: '#3e7d4f', hat: 'straw', bottom: '#6a5b43', long: true }, 'wet'); talk('ranger', 99.5, -326, undefined, -1.4, { top: '#7d8a55', vest: '#5c6638', bottom: '#4c4635', hat: 'cap', hatC: '#5c6638', item: 'board' }, 'wet');
     talk('birder', 43, -214, pond('hf').level + 0.82, 1.57, { top: '#8e9b84', bottom: '#4a4f47', hat: 'cap', hatC: '#c8b27a', item: 'binocular' }, 'wet'); talk('granny', -19.5, -79, undefined, -2.6, { top: '#b9657d', bottom: '#5b4a5e', gray: true, item: 'cane' });
     talk('student', -31, 38, undefined, 1.9, { top: '#ffffff', bottom: '#2f5d9b', bag: '#e0913a', hat: 'cap', kid: true, long: true, item: 'net' }); talk('engineer', 12, 224, undefined, -0.85, { top: '#dfe5e8', vest: '#ee8a2c', bottom: '#3c4654', hat: 'helmet', hatC: '#f6d23f', item: 'board' }, 'park');
     talk('volunteer', 12, 358, undefined, -0.71, { top: '#2f8f86', vest: '#f0c93c', bottom: '#4a5560', hat: 'cap', hatC: '#2f8f86', item: 'net' });
+    talk('planner', -33.5, -98, undefined, 1.1, { top: '#dfe5e8', vest: '#d9e04a', bottom: '#3c4654', hat: 'helmet', hatC: '#ffffff', long: true, item: 'board' }, 'yx'); talk('miller', 84, 452, undefined, -2.4, { top: '#8b8f78', bottom: '#4a4a44', gray: true, hat: 'cap', hatC: '#5b6f8a' }, 'park'); talk('batter', 42.5, -243, undefined, -2.2, { top: '#3f5566', bottom: '#2f353c', hat: 'helmet', hatC: '#e8a13a', item: 'board', long: true }, 'night');
     const kids = [[-33.5, 40, 2.2, '#f4f4f4', '#e0563a'], [-32, 42.2, 2.6, '#ffffff', '#3f8f6d'], [42, -400, -1.9, '#ffffff', '#4177b8'], [43, -406.5, -2.4, '#fff7e0', '#d3683a'], [42.4, -409, -2.7, '#ffffff', '#8a5bb0']]; for (const [s, z, rot, top, bag] of kids) { const g = this.site(s, z, { y: height(s, z), rot }), p = person({ top, bag, bottom: '#35507e', kid: true, hat: 'cap', hatC: '#f0cf4e' }); p.scale.multiplyScalar(1.25); g.add(p); this.folk.push({ g, p, a: rot }); }
     const W = (fn, o, v, id) => { const p = person(o); p.scale.multiplyScalar(1.25); this.scene.add(p); this.walkers.push({ p, fn, v, t: Math.random() * 400 }); if (id) this.pick(p, 1.6, 'person', id, 1.2); };
     const line = (s, a, b, yf) => t => { const L = b - a, u = ((t % (2 * L)) + 2 * L) % (2 * L), f = u < L, z = f ? a + u : b - (u - L), S = s + (f ? 0.6 : -0.6); return [V(riverX(z) + S, yf ? yf(z) : ground(z) + 0.1, z), f ? 0 : Math.PI]; };
@@ -266,13 +284,16 @@ export class World {
 
   /* ---------- 時間軸、天候、水閘 ---------- */
   apply() {
-    const { era, dam, storm } = this.state, U = this.U; U.uEra.value = era; U.uDam.value = dam * smooth(0.7, 0.95, era); U.uStorm.value = storm;
-    const st = { always: 1, wet: smooth(0.22, 0.6, era), park: smooth(0.7, 0.95, era), good: smooth(0.4, 0.75, era), bad: 1 - smooth(0.12, 0.5, era) }; this.stage = st;
-    for (const { g, stage } of this.sites) { const v = st[stage]; g.visible = v > 0.02; g.scale.setScalar(Math.max(v, 0.001)); } this.flora.setStage('wet', st.wet); this.flora.setStage('park', st.park);
+    const S = this.state, { t, dam, storm, night } = S, U = this.U;
+    // t：0 清溪、1 萬年臭、2 開始整治、3 濕地成形、4 現在、5 永新公園完工願景
+    const K = [0, 0, 0.38, 0.68, 1, 1], i = Math.min(4, Math.floor(t)), era = (S.era = lerp(K[i], K[i + 1], t - i)), old = (S.old = 1 - smooth(0.1, 0.7, t)), clean = (S.clean = Math.max(era, t < 1 ? 0.96 * (1 - smooth(0.05, 1, t)) : 0));
+    U.uEra.value = clean; U.uNight.value = night; U.uFlood.value = S.flood; U.uDam.value = dam * smooth(0.7, 0.95, era); U.uStorm.value = storm;
+    const st = { always: 1, wet: smooth(0.22, 0.6, era), park: smooth(0.7, 0.95, era), good: Math.max(smooth(0.4, 0.75, era), old), bad: (1 - smooth(0.12, 0.5, era)) * (1 - old), old, modern: 1 - old, night: night > 0.4 ? 1 : 0, mill: smooth(0.4, 0.8, t) * (1 - smooth(1.3, 1.7, t)), ruin: smooth(1.4, 1.9, t), yx: smooth(3.2, 3.7, t), yxA: smooth(3.2, 3.7, t) * (1 - smooth(4.15, 4.5, t)), yxB: smooth(4.4, 4.95, t), yxOld: Math.min(1 - old, 1 - smooth(4.4, 4.95, t)) }; this.stage = st;
+    for (const { g, stage } of this.sites) { const v = st[stage]; g.visible = v > 0.02; g.scale.setScalar(Math.max(v, 0.001)); } this.flora.setStage('wet', st.wet); this.flora.setStage('park', st.park); this.flora.setStage('yxB', st.yxB); for (const { g, stage } of this.flags) g.visible = st[stage] > 0.5;
     const d = U.uDam.value; this.dam.scale.set(1, 0.1 + 0.9 * dam, 1 + (1 - dam) * 0.35); this.damFall.scale.y = Math.max(0.05, d); this.damFall.visible = d > 0.12; this.damMist.material.uniforms.uOn.value = d; this.damFall.position.y = -0.55 + 1.97 * dam; this.rain.visible = storm > 0.02;
-    const past = 1 - era, mix = (a, b, c, t) => a.set(b).lerp(new THREE.Color(c), t); mix(U.uSkyTop.value, '#1c63b0', '#8b8f83', past * 0.75).lerp(new THREE.Color('#5d6a72'), storm * 0.85); mix(U.uSkyHor.value, '#c2d7df', '#cfc29a', past * 0.85).lerp(new THREE.Color('#8d999c'), storm * 0.85); U.uFogCol.value.copy(U.uSkyHor.value);
+    const past = 1 - clean, mix = (a, b, c, t) => a.set(b).lerp(new THREE.Color(c), t); mix(U.uSkyTop.value, '#1c63b0', '#8b8f83', past * 0.75).lerp(new THREE.Color('#5d6a72'), storm * 0.85); mix(U.uSkyHor.value, '#c2d7df', '#cfc29a', past * 0.85).lerp(new THREE.Color('#8d999c'), storm * 0.85); const dk = night * (1 - storm * 0.25); U.uSkyTop.value.lerp(new THREE.Color('#081228'), dk * 0.97); U.uSkyHor.value.lerp(new THREE.Color('#1f3150'), dk * 0.95); U.uSunCol.value.setRGB(1, 0.93, 0.78).lerp(new THREE.Color(0.2, 0.24, 0.32), night); this.wallMat.emissiveIntensity = night * 0.9; U.uFogCol.value.copy(U.uSkyHor.value);
     this.scene.fog.color.copy(U.uFogCol.value); const near = lerp(lerp(240, 60, past), 40, storm), far = lerp(lerp(1350, 850, past), 520, storm); this.fogNear = near; this.fogFar = far;
-    this.sun.intensity = lerp(lerp(3.1, 2.1, past), 0.7, storm); this.sun.color.set('#fff0d2').lerp(new THREE.Color('#ffd9a0'), past * 0.6); this.hemi.intensity = lerp(1.65, 1.3, Math.max(past * 0.5, storm));
+    this.sun.intensity = lerp(lerp(3.1, 2.1, past), 0.7, storm); this.sun.color.set('#fff0d2').lerp(new THREE.Color('#ffd9a0'), past * 0.6); this.hemi.intensity = lerp(1.65, 1.3, Math.max(past * 0.5, storm)); this.sun.color.lerp(new THREE.Color('#9fbdf0'), night); this.sun.intensity = lerp(this.sun.intensity, 0.85, night); this.hemi.color.set('#cfe6f2').lerp(new THREE.Color('#5f7fb4'), night); this.hemi.intensity *= 1 - night * 0.52;
   }
   update(dt, camera, focus) {
     const up = 1 + clamp((camera.position.y - 60) / 260) * 0.9; this.scene.fog.far = this.fogFar * up; this.scene.fog.near = this.fogNear * up; this.U.uFog.value.set(this.scene.fog.near, this.scene.fog.far);
@@ -280,16 +301,17 @@ export class World {
     // 陰影跟隨鏡頭焦點
     const f = focus, sd = U.uSunDir.value, snap = 170 / this.sun.shadow.mapSize.x; const fx = Math.round(f.x / snap) * snap, fz = Math.round(f.z / snap) * snap; this.sun.target.position.set(fx, f.y, fz); this.sun.position.set(fx + sd.x * 200, f.y + sd.y * 200, fz + sd.z * 200);
     const near = o => o.distanceToSquared(camera.position) < 170 * 170;
-    for (const o of this.fauna) { if (!o.g.visible || !near(o.g.position)) continue; o.t += dt; if (o.walk) { const r = o.walk, w = o.swim ? 0.18 : 0.25; const x = o.x0 + Math.sin(o.t * w) * r * 2.2, z = o.z0 + Math.sin(o.t * w * 1.7) * r, dx = x - o.g.position.x, dz = z - o.g.position.z; o.g.position.x = x; o.g.position.z = z; if (dx * dx + dz * dz > 1e-8) { const a = Math.atan2(dx, dz); let d = a - o.g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); o.g.rotation.y += d * Math.min(1, dt * 4); } o.g.position.y = o.y + (o.swim ? storm * 0.55 + Math.sin(o.t * 2) * 0.02 : 0); } o.b.rotation.x = o.swim ? Math.sin(o.t * 4) * 0.03 : Math.max(0, Math.sin(o.t * 0.9) - 0.72) * 1.6; }
+    for (const o of this.fauna) { if (!o.g.visible || !near(o.g.position)) continue; o.t += dt; if (o.walk) { const r = o.walk, w = o.swim ? 0.18 : 0.25; const x = o.x0 + Math.sin(o.t * w) * r * 2.2, z = o.z0 + Math.sin(o.t * w * 1.7) * r, dx = x - o.g.position.x, dz = z - o.g.position.z; o.g.position.x = x; o.g.position.z = z; if (dx * dx + dz * dz > 1e-8) { const a = Math.atan2(dx, dz); let d = a - o.g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); o.g.rotation.y += d * Math.min(1, dt * 4); } o.g.position.y = o.y + (o.swim ? storm * 0.55 + Math.sin(o.t * 2) * 0.02 : 0); } o.b.rotation.x = o.swim ? Math.sin(o.t * 4) * 0.03 : Math.max(0, Math.sin(o.t * 0.9) - 0.72) * 1.6; const u = o.g.userData, w = o.b.userData.wings; if (u.react > 0) { u.react -= dt; o.b.position.y = Math.abs(Math.sin(u.react * 6)) * 0.5 * clamp(u.react); if (w) { const a = Math.abs(Math.sin(t * 16)) * 0.9 * clamp(u.react); w[0].rotation.z = -a; w[1].rotation.z = a; } } }
+    for (const g of this.waders ??= this.fauna.filter(o => o.stage === 'good').map(o => o.b)) g.visible = this.state.flood < 0.25; // 漲水時，溪裡的白鷺先離開
     if (this.owl.g.visible) this.owl.b.rotation.y = Math.sin(t * 0.5) * 0.5;
-    const fv = st.good * (1 - storm); for (const o of this.flock) { o.b.visible = fv > 0.05; if (!o.b.visible) continue; o.u = (o.u + dt * 0.0125) % 1; const base = (t * 0.0125 + o.g * 0.5) % 1, a = base * 6.283, z = (o.g ? 250 : -40) + Math.cos(a) * 95, zz = (o.g ? 250 : -40) + Math.cos(a + 0.03) * 95, s = Math.sin(a) * 30, s2 = Math.sin(a + 0.03) * 30; o.b.position.set(riverX(z) + s + o.off[0], ground(z) + 11 + o.off[1] + Math.sin(t * 0.7 + o.ph), z + o.off[2]); o.b.rotation.set(0, Math.atan2(riverX(zz) + s2 - riverX(z) - s, zz - z), 0); const w = Math.sin(t * 6.2 + o.ph) * 0.62 * (0.55 + 0.45 * Math.sin(t * 0.5 + o.ph)); o.b.userData.wings[0].rotation.z = -w; o.b.userData.wings[1].rotation.z = w; }
-    { const h = this.hover; h.visible = st.wet > 0.4 && storm < 0.5; const a = t * 0.16, z = -318 + Math.sin(a) * 16, s = 128 + Math.cos(a) * 15; h.position.set(riverX(z) + s, ground(z) + 16 + Math.sin(t * 0.6) * 1.5, z); h.rotation.set(-0.15, -a, 0); const w = Math.sin(t * 11) * 0.5; h.userData.wings[0].rotation.z = -w - 0.15; h.userData.wings[1].rotation.z = w + 0.15; }
+    const fv = st.good * (1 - storm) * (1 - this.state.night); for (const o of this.flock) { o.b.visible = fv > 0.05; if (!o.b.visible) continue; o.u = (o.u + dt * 0.0125) % 1; const base = (t * 0.0125 + o.g * 0.5) % 1, a = base * 6.283, z = (o.g ? 250 : -40) + Math.cos(a) * 95, zz = (o.g ? 250 : -40) + Math.cos(a + 0.03) * 95, s = Math.sin(a) * 30, s2 = Math.sin(a + 0.03) * 30; o.b.position.set(riverX(z) + s + o.off[0], ground(z) + 11 + o.off[1] + Math.sin(t * 0.7 + o.ph), z + o.off[2]); o.b.rotation.set(0, Math.atan2(riverX(zz) + s2 - riverX(z) - s, zz - z), 0); const w = Math.sin(t * 6.2 + o.ph) * 0.62 * (0.55 + 0.45 * Math.sin(t * 0.5 + o.ph)); o.b.userData.wings[0].rotation.z = -w; o.b.userData.wings[1].rotation.z = w; }
+    { const h = this.hover; h.visible = st.wet > 0.4 && storm < 0.5 && this.state.night < 0.5; if (h.userData.react > 0) h.userData.react -= dt; const a = t * 0.16, z = -318 + Math.sin(a) * 16, s = 128 + Math.cos(a) * 15; h.position.set(riverX(z) + s, ground(z) + 16 + Math.sin(t * 0.6) * 1.5 - Math.sin(clamp((h.userData.react ?? 0) / 2.5) * Math.PI) * 9, z); h.rotation.set(-0.15, -a, 0); const w = Math.sin(t * 11) * 0.5; h.userData.wings[0].rotation.z = -w - 0.15; h.userData.wings[1].rotation.z = w + 0.15; }
     for (const o of this.fish) { o.f.visible = st.good > 0.6; const k = (t + o.t * 2) % 7, q = k / 1.1; if (q > 1) { o.f.visible = false; continue; } o.f.position.set(o.x, o.y + Math.sin(q * Math.PI) * 1.4 - 0.15, o.z + (q - 0.5) * 2.4); o.f.rotation.x = -(0.5 - q) * -2.4; }
-    for (const o of this.folk) { if (!near(o.g.position)) continue; if (o.p.userData.wave > 0) o.p.userData.wave -= dt; idlePose(o.p, t + o.a); o.p.rotation.y = Math.sin(t * 0.4 + o.a * 5) * 0.18; }
-    for (const o of this.walkers) { if (o.p.userData.wave > 0) { o.p.userData.wave -= dt; walkPose(o.p, 0, 0); idlePose(o.p, t); continue; } o.t += dt * o.v; const [p, a] = o.fn(o.t); o.p.position.copy(p); o.p.rotation.y = a; if (near(p)) walkPose(o.p, o.t * 3.6, 0.5); }
-    for (const o of this.riders) { if (o.c.userData.wave > 0) { o.c.userData.wave -= dt; continue; } o.t += dt * o.v; const [p, a] = o.fn(o.t); o.c.position.copy(p); o.c.rotation.y = a; if (near(p)) pedal(o.c, o.t); }
+    for (const o of this.folk) { if (o.still || !o.g.visible || !near(o.g.position)) continue; if (o.p.userData.wave > 0) o.p.userData.wave -= dt; idlePose(o.p, t + o.a); o.p.rotation.y = Math.sin(t * 0.4 + o.a * 5) * 0.18; }
+    for (const o of this.walkers) { o.p.visible = st.modern > 0.5; if (!o.p.visible) continue; if (o.p.userData.wave > 0) { o.p.userData.wave -= dt; walkPose(o.p, 0, 0); idlePose(o.p, t); continue; } o.t += dt * o.v; const [p, a] = o.fn(o.t); o.p.position.copy(p); o.p.rotation.y = a; if (near(p)) walkPose(o.p, o.t * 3.6, 0.5); }
+    for (const o of this.riders) { o.c.visible = st.modern > 0.5; if (!o.c.visible) continue; if (o.c.userData.wave > 0) { o.c.userData.wave -= dt; continue; } o.t += dt * o.v; const [p, a] = o.fn(o.t); o.c.position.copy(p); o.c.rotation.y = a; if (near(p)) pedal(o.c, o.t); }
     // 漂流垃圾與翻肚的魚（過去）
     const M = this._m ??= new THREE.Matrix4(), Q = this._q ??= new THREE.Quaternion(), E = this._e ??= new THREE.Euler(), P = this._p ??= new THREE.Vector3(), S = this._s ??= new THREE.Vector3(); for (const { m, list } of this.trash) { m.visible = st.bad > 0.03; if (!m.visible) continue; list.forEach((o, i) => { o.z += o.v * dt * 1.2; if (o.z > 440) o.z = -460; P.set(riverX(o.z) + o.s * 0.9, riverLevel(o.z) + 0.04 + Math.sin(t * 1.6 + o.a) * 0.03, o.z); m.setMatrixAt(i, M.compose(P, Q.setFromEuler(E.set(0.1 * Math.sin(t + o.a), o.a + t * 0.05, 0)), S.setScalar(o.k * st.bad))); }); m.instanceMatrix.needsUpdate = true; }
-    this.ticks.forEach(f => f(t, dt));
+    this.wild.update(t, dt); this.ticks.forEach(f => f(t, dt));
   }
 }
