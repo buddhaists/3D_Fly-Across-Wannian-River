@@ -168,14 +168,14 @@ export const SPECIES = [
   { id: 'dragonfly', g: 'endemic', name: '善變蜻蜓', sci: 'Neurothemis taiwanensis', tag: '臺灣特有種', station: 1, view: 4, text: '雄蟲翅膀大片紅褐色，只有末端透明。不同個體的顏色與翅斑變化大，所以叫「善變」。稚蟲住在水裡，是濕地的小獵人。', act: '起飛繞一圈，回到同一根枯枝' },
   { id: 'batM', g: 'endemic', night: true, name: '臺灣管鼻蝠', sci: 'Murina puta', tag: '臺灣特有種・夜行', station: 3, view: 9, sono: 'fm2', text: '鼻孔像兩根小管子向外突出。用頻率由高往低快速掃過的超音波（調頻型），能在枝葉間分辨小蟲。', act: '加快發出超音波' },
   { id: 'batR', g: 'endemic', night: true, name: '臺灣小蹄鼻蝠', sci: 'Rhinolophus monoceros', tag: '臺灣特有種・夜行', station: 3, view: 9, sono: 'cf', text: '鼻子上有馬蹄形的鼻葉，像小喇叭一樣集中聲音。超音波大多維持在固定的高頻率（定頻型），很會察覺翅膀的振動。', act: '加快發出超音波' },
-  { id: 'batL', g: 'endemic', night: true, name: '長趾鼠耳蝠', sci: 'Myotis secundus', tag: '臺灣特有種・夜行', station: 3, view: 9, sono: 'fm', text: '後腳的腳趾特別長，因此得名。屬於鼠耳蝠家族，發出由高往低掃的調頻型超音波。場景中牠貼近水面飛行的樣子是示意。', act: '加快發出超音波' },
+  { id: 'batL', g: 'endemic', night: true, name: '長趾鼠耳蝠', sci: 'Myotis secundus', tag: '臺灣特有種・夜行', station: 3, view: 9, sono: 'fm', text: '名字裡有「長趾」，但腳趾其實沒有比其他鼠耳蝠長多少。毛色深褐帶霜白，2015 年才正式命名為新種。發出由高往低掃的調頻型超音波。場景中牠貼近水面飛行的樣子是示意。', act: '加快發出超音波' },
   { id: 'owl', g: 'more', name: '草鴞', sci: 'Tyto longimembris', tag: '瀕臨絕種保育類', station: 2, view: 6, text: '臉像剖開的蘋果，在白茅草叢的地面築巢，全臺估計不到 500 隻。牠不在濕地群的調查名錄裡，是圳寮種植白茅想迎接的鄰居。', act: '轉頭看你' },
   { id: 'stilt', g: 'more', name: '高蹺鴴', sci: 'Himantopus himantopus', tag: '水鳥', station: 1, view: 6, text: '細長的粉紅色雙腳像踩高蹺，能走進較深的水裡找小蟲和螺類。', act: '拍翅跳起' },
   { id: 'egret', g: 'more', name: '小白鷺', sci: 'Egretta garzetta', tag: '水鳥', station: 5, view: 8, text: '黑嘴、黑腳、黃腳趾。會用腳在水裡攪動，把小魚趕出來吃。', act: '拍翅跳起' },
   { id: 'moorhen', g: 'more', name: '紅冠水雞', sci: 'Gallinula chloropus', tag: '水鳥', station: 8, view: 6, text: '額頭有鮮紅色的額板，游泳時頭一點一點的，常在草叢邊活動。', act: '拍翅跳起' },
   { id: 'willow', g: 'more', name: '水社柳', sci: 'Salix kusanoi', tag: '臺灣特有種植物', station: 3, view: 12, text: '只生長在臺灣的柳樹，喜歡濕濕的岸邊，野外數量稀少，濕地群正在復育。' },
   { id: 'cogon', g: 'more', name: '白茅', sci: 'Imperata cylindrica', tag: '原生植物', station: 2, view: 10, text: '白色花穗像小狐狸尾巴。濃密的草叢是草鴞休息和育雛的家。' },
-  { id: 'pistia', g: 'more', name: '水芙蓉', sci: 'Pistia stratiotes', tag: '外來種・需管理', station: 1, view: 7, text: '又叫大萍，根系能攔住懸浮物、吸收養分，水雉也會在上面築巢；但繁殖太快，需要定期撈除。' }
+  { id: 'pistia', g: 'more', name: '水芙蓉', sci: 'Pistia stratiotes', tag: '外來種・需管理', station: 1, view: 7, text: '又叫大萍，扇形葉圍成一朵綠花漂在水面，水下的羽毛狀鬚根能攔住懸浮物、吸收養分，水雉也會在上面築巢；但繁殖太快，需要定期撈除。' }
 ];
 export const PLANTS = ['willow', 'cogon', 'pistia'];
 

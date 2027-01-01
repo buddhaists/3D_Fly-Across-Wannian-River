@@ -157,7 +157,10 @@ python -m http.server 8000
 │   ├── terrain.js          地形高度、河道、池塘與渠道
 │   ├── water.js            水面、瀑布、噴泉、雨、天空著色器
 │   ├── flora.js            植物模型與隨風搖曳
-│   ├── fauna.js            鳥類、人物、單車模型與動作
+│   ├── fauna.js            人物、單車、魚等模型與動作
+│   ├── birds.js            14 種鳥類造型與羽色規格
+│   ├── critters.js         蜥蜴、蜻蜓、蝙蝠造型
+│   ├── sculpt.js           共用造型工具與遠近細緻度切換
 │   ├── wildlife.js         保育類、特有種與蝙蝠的行為
 │   ├── zones.js            永新公園、縣民公園、泛舟時代、透視剖面
 │   ├── hydro.js            ★ 暴雨壓力測試的簡化模型與假設值
