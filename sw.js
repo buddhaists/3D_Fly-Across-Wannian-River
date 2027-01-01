@@ -3,7 +3,7 @@
  * 安裝時預先快取全部檔案；之後先用快取回應，同時在背景更新。
  * 修改網站內容後，請把 VERSION 加一，使用者就會取得新版本。
  */
-const VERSION = 'v3';
+const VERSION = 'v4';
 const CACHE = 'wannian-river-' + VERSION;
 const FILES = [
   './', './index.html', './manifest.json', './css/style.css',

@@ -148,6 +148,7 @@ python -m http.server 8000
 ├── sw.js                   Service Worker（離線快取）
 ├── .nojekyll               讓 GitHub Pages 原樣發布檔案
 ├── README.md
+├── LICENSE                 授權說明（CC BY-NC-ND 4.0）
 ├── css/
 │   └── style.css           版面、RWD 與視覺風格
 ├── js/
@@ -179,6 +180,8 @@ python -m http.server 8000
 
 ## 七、修改內容
 
+> 本節供作者維護網站使用。依授權條款，其他人可以自行修改供私下使用，但不得散布修改後的版本，詳見[第十節](#十使用技術與授權)。
+
 | 想改什麼 | 改哪裡 |
 |---|---|
 | 解說文字、語音稿 | `js/data.js` 的 `STATIONS`（`know`、`believe`、`act`、`voice`） |
@@ -190,7 +193,7 @@ python -m http.server 8000
 | 測驗、行動清單、歷史 | `QUIZ`、`ACTIONS`、`HISTORY` |
 | 顏色 | `css/style.css` 最上方的變數 |
 
-**每次更新網站後，請把 `sw.js` 的 `VERSION` 加一**（目前是 `v3`，下次改成 `v4`），已安裝的使用者才會確實拿到新版本。新增檔案時，也要加進 `sw.js` 的 `FILES` 清單，離線時才讀得到。
+**每次更新網站後，請把 `sw.js` 的 `VERSION` 加一**（目前是 `v4`，下次改成 `v5`），已安裝的使用者才會確實拿到新版本。新增檔案時，也要加進 `sw.js` 的 `FILES` 清單，離線時才讀得到。
 
 ---
 
@@ -215,6 +218,18 @@ python -m http.server 8000
 ---
 
 ## 十、使用技術與授權
+
+### 本網站
+
+© David Kao。本網站採用[創用 CC 姓名標示─非商業性─禁止改作 4.0 國際（CC BY-NC-ND 4.0）](https://creativecommons.org/licenses/by-nc-nd/4.0/deed.zh-hant)授權：可以重製、散布、傳輸，但必須標示作者姓名，不得作商業使用，也不得散布修改後的版本。完整說明見 [LICENSE](LICENSE)。
+
+署名範例：
+
+> 飛越萬年溪，作者：David Kao，採用 CC BY-NC-ND 4.0 授權，<https://buddhaists.github.io/wannian-river-3d/>
+
+### 第三方函式庫
+
+下列函式庫不在上述授權範圍內，仍依各自的授權條款。
 
 | 函式庫 | 用途 | 授權 |
 |---|---|---|
