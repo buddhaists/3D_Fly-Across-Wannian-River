@@ -221,11 +221,11 @@ python -m http.server 8000
 
 ### 本網站
 
-© David Kao。本網站採用[創用 CC 姓名標示─非商業性─禁止改作 4.0 國際（CC BY-NC-ND 4.0）](https://creativecommons.org/licenses/by-nc-nd/4.0/deed.zh-hant)授權：可以重製、散布、傳輸，但必須標示作者姓名，不得作商業使用，也不得散布修改後的版本。完整說明見 [LICENSE](LICENSE)。
+© 屏東復興國小David Kao。本網站採用[創用 CC 姓名標示─非商業性─禁止改作 4.0 國際（CC BY-NC-ND 4.0）](https://creativecommons.org/licenses/by-nc-nd/4.0/deed.zh-hant)授權：可以重製、散布、傳輸，但必須標示作者姓名，不得作商業使用，也不得散布修改後的版本。完整說明見 [LICENSE](LICENSE)。
 
 署名範例：
 
-> 飛越萬年溪，作者：David Kao，採用 CC BY-NC-ND 4.0 授權，<https://buddhaists.github.io/wannian-river-3d/>
+> 飛越萬年溪，作者：屏東復興國小David Kao，採用 CC BY-NC-ND 4.0 授權，<https://buddhaists.github.io/wannian-river-3d/>
 
 ### 第三方函式庫
 
