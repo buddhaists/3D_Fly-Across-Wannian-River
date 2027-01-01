@@ -175,7 +175,7 @@ export const SPECIES = [
   { id: 'moorhen', g: 'more', name: '紅冠水雞', sci: 'Gallinula chloropus', tag: '水鳥', station: 8, view: 6, text: '額頭有鮮紅色的額板，游泳時頭一點一點的，常在草叢邊活動。', act: '拍翅跳起' },
   { id: 'willow', g: 'more', name: '水社柳', sci: 'Salix kusanoi', tag: '臺灣特有種植物', station: 3, view: 12, text: '只生長在臺灣的柳樹，喜歡濕濕的岸邊，野外數量稀少，濕地群正在復育。' },
   { id: 'cogon', g: 'more', name: '白茅', sci: 'Imperata cylindrica', tag: '原生植物', station: 2, view: 10, text: '白色花穗像小狐狸尾巴。濃密的草叢是草鴞休息和育雛的家。' },
-  { id: 'pistia', g: 'more', name: '水芙蓉', sci: 'Pistia stratiotes', tag: '外來種・需管理', station: 1, view: 7, text: '又叫大萍，根系能攔住懸浮物、吸收養分，水雉也會在上面築巢；但繁殖太快，需要定期撈除。' }
+  { id: 'pistia', g: 'more', name: '水芙蓉', sci: 'Pistia stratiotes', tag: '外來種・需管理', station: 1, view: 7, text: '又叫大萍，扇形葉圍成一朵綠花漂在水面，水下的羽毛狀鬚根能攔住懸浮物、吸收養分，水雉也會在上面築巢；但繁殖太快，需要定期撈除。' }
 ];
 export const PLANTS = ['willow', 'cogon', 'pistia'];
 
