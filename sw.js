@@ -3,11 +3,11 @@
  * 安裝時預先快取全部檔案；之後先用快取回應，同時在背景更新。
  * 修改網站內容後，請把 VERSION 加一，使用者就會取得新版本。
  */
-const VERSION = 'v4';
+const VERSION = 'v5';
 const CACHE = 'wannian-river-' + VERSION;
 const FILES = [
   './', './index.html', './manifest.json', './css/style.css',
-  './js/main.js', './js/data.js', './js/terrain.js', './js/water.js', './js/flora.js', './js/fauna.js', './js/world.js', './js/tour.js', './js/narration.js', './js/audio.js', './js/ui.js', './js/zones.js', './js/wildlife.js', './js/hydro.js', './js/charts.js',
+  './js/main.js', './js/data.js', './js/terrain.js', './js/water.js', './js/flora.js', './js/fauna.js', './js/birds.js', './js/world.js', './js/tour.js', './js/narration.js', './js/audio.js', './js/ui.js', './js/zones.js', './js/wildlife.js', './js/hydro.js', './js/charts.js',
   './vendor/three.bundle.min.js', './vendor/gsap.min.js', './vendor/Tone.js',
   './assets/icons/icon.svg', './assets/icons/icon-192.png', './assets/icons/icon-512.png', './assets/icons/maskable-512.png', './assets/icons/apple-touch-icon.png'
 ];

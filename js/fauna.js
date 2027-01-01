@@ -3,9 +3,12 @@
  */
 import * as THREE from 'three';
 import { part, merge, cyl, box, ball } from './flora.js';
+import { SCULPTED, sheet } from './birds.js';
 
 export const skinMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
 const mesh = (parts, shadow = true) => { const m = new THREE.Mesh(merge(parts), skinMat); m.castShadow = shadow; return m; };
+/** 左右鏡射並反轉面的方向，兩側受光才會一致 */
+const flipX = g => { g.scale(-1, 1, 1); const i = g.index; for (let k = 0; k < i.count; k += 3) { const a = i.getX(k); i.setX(k, i.getX(k + 2)); i.setX(k + 2, a); } return g; };
 /** 兩點之間的圓柱 */
 export function rod(a, b, r, color, n = 6) {
   const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A), g = cyl(r, r, d.length(), n); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())); const c = A.add(B).multiplyScalar(0.5); return part(g, color, { p: c.toArray() });
@@ -15,7 +18,6 @@ export function rod(a, b, r, color, n = 6) {
 const BIRDS = {
   egret: { body: '#ffffff', neck: '#ffffff', head: '#ffffff', beak: '#2b2b2b', leg: '#222222', wing: '#ffffff', tip: '#eef2f2', L: 0.62, legL: 0.6, neckL: 0.62, beakL: 0.3, foot: '#e8c531' },
   stilt: { body: '#ffffff', neck: '#ffffff', head: '#fafafa', beak: '#1b1b1b', leg: '#e6788a', wing: '#1c2126', tip: '#111418', L: 0.48, legL: 0.72, neckL: 0.34, beakL: 0.26 },
-  jacana: { body: '#3a2618', neck: '#e8bd45', head: '#ffffff', beak: '#54707c', leg: '#6f8586', wing: '#ffffff', tip: '#5b3d25', L: 0.52, legL: 0.4, neckL: 0.24, beakL: 0.13, tail: 0.95, toes: true },
   snipe: { body: '#7c6a45', neck: '#8c3f28', head: '#6e3322', beak: '#d79a63', leg: '#8e9560', wing: '#6f7a55', tip: '#4d5139', L: 0.46, legL: 0.24, neckL: 0.15, beakL: 0.26, eyeRing: '#ffffff', belly: '#f4efe2' },
   moorhen: { body: '#2c3438', neck: '#2c3438', head: '#23292c', beak: '#d8301f', leg: '#b3b64a', wing: '#4a3d30', tip: '#332a22', L: 0.52, legL: 0.1, neckL: 0.16, beakL: 0.14, shield: '#e33b25' },
   kite: { body: '#f3f5f5', neck: '#eef1f2', head: '#f1f3f4', beak: '#262626', leg: '#e0b52f', wing: '#a9b4bb', tip: '#22272a', L: 0.5, legL: 0.12, neckL: 0.06, beakL: 0.08, eye: '#c81f1a', raptor: true, tail: 0.3, tailC: '#dfe4e6' },
@@ -28,6 +30,7 @@ const BIRDS = {
   babbler: { body: '#8a5c3a', neck: '#f4f1ea', head: '#7d7266', beak: '#4b4a3f', leg: '#67706c', wing: '#7a4f31', tip: '#5b3b26', belly: '#f1ece2', L: 0.38, legL: 0.16, neckL: 0.09, beakL: 0.17, tail: 0.3, tailC: '#5f3f2a', mask: '#1b1714', brow: '#fbfaf5', curve: true }
 };
 export function bird(kind, flying = false) {
+  if (SCULPTED[kind]) return SCULPTED[kind](mesh);
   const b = BIRDS[kind], g = new THREE.Group(), p = [], y = b.legL + 0.14, L = b.L;
   p.push(part(ball(0.5, 12, 8), b.body, { p: [0, y, 0], s: [L * 0.52, L * 0.52, L], r: [flying ? 0 : -0.18, 0, 0] }));
   if (b.belly) p.push(part(ball(0.5, 10, 6), b.belly, { p: [0, y - 0.045, 0.02], s: [L * 0.46, L * 0.44, L * 0.85] }));
@@ -56,20 +59,15 @@ export function bird(kind, flying = false) {
   for (const s of [-1, 1]) {
     const w = new THREE.Group(); w.position.set(s * L * 0.2, y + 0.07, 0.03); const wl = flying ? L * (b.raptor ? 1.75 : 1.5) : L * 0.2;
     if (flying) {
-      const sh = new THREE.Shape(); sh.moveTo(0, L * 0.26); sh.quadraticCurveTo(wl * 0.5, L * 0.42, wl, -L * 0.05); sh.quadraticCurveTo(wl * 0.55, -L * 0.42, 0, -L * 0.3); const sg = new THREE.ShapeGeometry(sh, 8); sg.rotateX(Math.PI / 2); if (s < 0) sg.scale(-1, 1, 1);
-      const pg = part(sg, b.wing), c = pg.attributes.color, tc = new THREE.Color(b.tip); for (let i = 0; i < c.count; i++) if (Math.abs(pg.attributes.position.getX(i)) > wl * 0.68) c.setXYZ(i, tc.r, tc.g, tc.b); else if (b.patch && Math.abs(pg.attributes.position.getX(i)) > wl * 0.5) { const pc = new THREE.Color(b.patch); c.setXYZ(i, pc.r, pc.g, pc.b); }
+      // 沿翼展細分，翼尖色與翼斑才畫得出來；輪廓為兩條二次曲線
+      const q = (a, b, c, t) => a * (1 - t) * (1 - t) + 2 * b * t * (1 - t) + c * t * t, pg = sheet((u, v) => { const k = (v + 1) / 2; return [s * (q(0, wl * 0.5, wl, u) * (1 - k) + q(0, wl * 0.55, wl, u) * k), 0, q(L * 0.26, L * 0.42, -L * 0.05, u) * (1 - k) + q(-L * 0.3, -L * 0.42, -L * 0.05, u) * k]; }, u => (u > 0.72 ? b.tip : b.patch && u > 0.58 ? b.patch : b.wing), 22, 4, s < 0);
       const m = new THREE.Mesh(pg, skinMat); m.castShadow = true; w.add(m);
     } else w.add(mesh([part(ball(0.5, 9, 6), b.wing, { p: [0, -0.05, -0.02], s: [0.1, L * 0.38, L * 0.95], r: [-0.2, 0, 0] }), part(ball(0.5, 7, 5), b.tip, { p: [0, -0.02, -L * 0.42], s: [0.07, L * 0.18, L * 0.45], r: [-0.05, 0, 0] })]));
     g.add(w); wings.push(w);
   }
   g.userData.wings = wings; return g;
 }
-export function owl() {
-  const p = [part(ball(0.5, 12, 10), '#c79a5c', { p: [0, 0.42, 0], s: [0.46, 0.78, 0.44] }), part(ball(0.5, 10, 8), '#f4e6cc', { p: [0, 0.42, 0.05], s: [0.38, 0.68, 0.4] }), part(ball(0.2, 12, 9), '#8d6236', { p: [0, 0.84, 0] })];
-  for (const s of [-1, 1]) p.push(part(ball(0.115, 10, 8), '#fbf1df', { p: [s * 0.062, 0.86, 0.12], s: [0.85, 1.12, 0.62] }), part(ball(0.028, 7, 6), '#130d09', { p: [s * 0.066, 0.875, 0.188] }), part(ball(0.5, 8, 6), '#7a5530', { p: [s * 0.22, 0.42, -0.04], s: [0.1, 0.68, 0.36] }), rod([s * 0.07, 0.1, 0.05], [s * 0.07, -0.02, 0.06], 0.03, '#efdcc0'));
-  p.push(part(new THREE.ConeGeometry(0.022, 0.09, 5), '#e8c9a0', { p: [0, 0.81, 0.205], r: [2.6, 0, 0] }));
-  const g = new THREE.Group(), m = mesh(p); g.add(m); return g;
-}
+export const owl = () => SCULPTED.owl(mesh);
 /** 蝙蝠：kind 決定毛色與口鼻特徵 */
 export function bat(kind) {
   const c = { batM: ['#a8794e', '#6b4a35'], batR: ['#8a6a50', '#4d3a30'], batL: ['#6d5644', '#3b2f2a'] }[kind], g = new THREE.Group();
@@ -79,7 +77,7 @@ export function bat(kind) {
   if (kind === 'batR') p.push(part(new THREE.TorusGeometry(0.032, 0.012, 6, 14, 5), '#d9a892', { p: [0, 0.015, 0.285], r: [0, 0, -0.9] }), part(new THREE.ConeGeometry(0.016, 0.05, 4), '#d9a892', { p: [0, 0.06, 0.28] })); // 馬蹄形鼻葉
   g.add(mesh(p, false)); const wings = [];
   for (const s of [-1, 1]) {
-    const w = new THREE.Group(), sh = new THREE.Shape(); w.position.set(s * 0.06, 0.02, 0.04); sh.moveTo(0, 0.1); sh.lineTo(0.28, 0.2); sh.lineTo(0.62, 0.02); sh.quadraticCurveTo(0.48, -0.02, 0.46, -0.17); sh.quadraticCurveTo(0.34, -0.08, 0.27, -0.24); sh.quadraticCurveTo(0.14, -0.12, 0, -0.2); const sg = new THREE.ShapeGeometry(sh, 5); sg.rotateX(Math.PI / 2); if (s < 0) sg.scale(-1, 1, 1);
+    const w = new THREE.Group(), sh = new THREE.Shape(); w.position.set(s * 0.06, 0.02, 0.04); sh.moveTo(0, 0.1); sh.lineTo(0.28, 0.2); sh.lineTo(0.62, 0.02); sh.quadraticCurveTo(0.48, -0.02, 0.46, -0.17); sh.quadraticCurveTo(0.34, -0.08, 0.27, -0.24); sh.quadraticCurveTo(0.14, -0.12, 0, -0.2); const sg = new THREE.ShapeGeometry(sh, 5); sg.rotateX(Math.PI / 2); if (s < 0) flipX(sg);
     w.add(mesh([part(sg, c[1]), rod([0, 0, 0.08], [s * 0.28, 0, 0.19], 0.012, c[0], 4), rod([s * 0.28, 0, 0.19], [s * 0.6, 0, 0.02], 0.008, c[0], 4), rod([s * 0.28, 0, 0.19], [s * 0.27, 0, -0.22], 0.006, c[0], 4), rod([s * 0.28, 0, 0.19], [s * 0.46, 0, -0.16], 0.006, c[0], 4)], false)); g.add(w); wings.push(w);
   }
   g.userData.wings = wings; return g;
