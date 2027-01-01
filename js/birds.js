@@ -1,55 +1,12 @@
 /**
- * birds.js — 精緻版鳥類造型：共用的造型工具，以及逐種雕塑的模型（朝向 +z）
+ * birds.js — 鳥類造型（朝向 +z），工具見 sculpt.js
  * 身體是一條沿脊線放樣的連續曲面，羽色依「部位」上色，不再用球體拼接。
  * 水雉與草鴞各有專屬函式；其餘鳥種由 build() 依 SPEC 的體態、羽色規格生成。
  */
 import * as THREE from 'three';
-import { part, merge, cyl, ball } from './flora.js';
+import { part, ball } from './flora.js';
 import { rng } from './terrain.js';
-
-const TAU = Math.PI * 2, C = c => new THREE.Color(c), mixC = (a, b, t) => C(a).lerp(C(b), Math.min(1, Math.max(0, t)));
-const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const spline = (a, b, c, d, t) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
-
-/** 細緻度：1 為近看版，較小的值用來生成遠看的簡化版 */
-let detail = 1;
-const fine = (n, min) => Math.max(min, Math.round(n * detail));
-/** 由頂點、面與逐點顏色做出可與 part() 合併的幾何 */
-function surface(pos, idx, colors) {
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
-  g.setAttribute('color', new THREE.Float32BufferAttribute(colors.flatMap(c => [c.r, c.g, c.b]), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2).fill(0.004), 2)); return g.toNonIndexed();
-}
-/**
- * 沿脊線放樣的身體。keys：[z, y, 半寬, 背側半高, 腹側半高]
- * paint(k, a)：k 為第幾個控制點（可為小數），a 為環繞角度（0 背中線、π 腹中線）
- */
-export function loft(keys, paint, { rings = 44, seg = 26, ks = null } = {}) {
-  const K = keys.length - 1, key = i => keys[Math.min(K, Math.max(0, i))];
-  const at = k => { const i = Math.min(K - 1, Math.floor(k)), t = k - i; return key(i).map((_, j) => { const v = spline(key(i - 1)[j], key(i)[j], key(i + 1)[j], key(i + 2)[j], t); return j > 1 ? Math.max(0.0005, v) : v; }); };
-  const point = (k, a, lift = 0) => { const [z, y, w, hu, hd] = at(k), p = at(Math.max(0, k - 0.02)), q = at(Math.min(K, k + 0.02)), l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, tz = (q[0] - p[0]) / l, ty = (q[1] - p[1]) / l, h = (Math.cos(a) > 0 ? hu : hd) + lift, c = Math.cos(a) * h; return [Math.sin(a) * (w + lift), y + tz * c, z - ty * c]; };
-  const pos = [], colors = [], idx = []; seg = fine(seg, 3); if (ks && detail < 1) ks = ks.filter((_, i) => i % 3 === 0 || i === ks.length - 1); rings = ks ? ks.length - 1 : fine(rings, 2);
-  for (let i = 0; i <= rings; i++) for (let j = 0; j < seg; j++) { const k = ks ? ks[i] : i / rings * K, a = j / seg * TAU; pos.push(...point(k, a)); colors.push(C(paint(k, a))); }
-  for (let i = 0; i < rings; i++) for (let j = 0; j < seg; j++) { const a = i * seg + j, b = i * seg + (j + 1) % seg; idx.push(a, a + seg, b, b, a + seg, b + seg); }
-  return { geo: surface(pos, idx, colors), point };
-}
-/** 薄片曲面（翅膀、尾羽、臉盤）。f(u, v) 傳回座標，u 為 0–1、v 為 -1–1 */
-export function sheet(f, paint, nu = 18, nv = 8, flip = false) {
-  nu = fine(nu, 2); nv = fine(nv, 2); const pos = [], colors = [], idx = [], W = nv + 1;
-  for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) { const u = i / nu, v = j / nv * 2 - 1; pos.push(...f(u, v)); colors.push(C(paint(u, v))); }
-  for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const a = i * W + j, t = [a, a + 1, a + W, a + 1, a + W + 1, a + W]; idx.push(...(flip ? t.reverse() : t)); }
-  return surface(pos, idx, colors);
-}
-/** 沿折線漸細的細管：腳、趾、爪、喙 */
-function limb(pts, radii, color, n = 6) {
-  n = fine(n, 3); const out = []; for (let i = 0; i < pts.length - 1; i++) { const A = new THREE.Vector3(...pts[i]), B = new THREE.Vector3(...pts[i + 1]), d = B.clone().sub(A), g = cyl(radii[i + 1], radii[i], d.length(), n); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())); out.push(part(g, Array.isArray(color) ? color[i] : color, { p: A.add(B).multiplyScalar(0.5).toArray() })); } return out;
-}
-/** 嵌在頭部的眼睛：虹膜、瞳孔與一點反光 */
-function eye(x, y, z, r, iris, dir) {
-  if (detail < 1) return [part(ball(r, 5, 4), '#0b0807', { p: [x, y, z] })];
-  const d = new THREE.Vector3(...dir).normalize(), o = k => [x + d.x * r * k, y + d.y * r * k, z + d.z * r * k], h = o(0.72);
-  return [part(ball(r, 12, 9), iris, { p: [x, y, z] }), part(ball(r * 0.74, 10, 8), '#0b0807', { p: o(0.36) }), part(ball(r * 0.2, 6, 5), '#ffffff', { p: [h[0], h[1] + r * 0.5, h[2] + r * 0.3] })];
-}
-const mirror = (x, s) => x.map(p => [p[0] * s, p[1], p[2]]);
+import { TAU, C, mixC, sstep, spline, surface, loft, sheet, limb, eye, mirror, band, dab, detail, lod, mesh } from './sculpt.js';
 
 /* ---------- 水雉（繁殖羽） ---------- */
 function jacana(mesh) {
@@ -122,9 +79,6 @@ function grassOwl(mesh) {
 /* ---------- 依規格生成的鳥種 ---------- */
 /** 頭部側面座標中的橢圓色塊，回傳 0–1 */
 const spotAt = (q, z, y, rz, ry) => 1 - sstep(0.72, 1.12, Math.hypot((q.hz - z) / rz, (q.hy - y) / ry));
-const band = (x, a, b, e = 0.06) => sstep(a - e, a + e, x) * (1 - sstep(b - e, b + e, x));
-/** 貼在曲面上的菱形羽斑；f(u, v, lift) 為曲面函式 */
-const dab = (f, u, v, du, dv, color, lift = 0.003) => { if (detail < 1) return null; const c = C(color); return surface([[u - du, v], [u, v + dv], [u + du, v], [u, v - dv]].flatMap(([a, b]) => f(a, b, lift)), [0, 3, 1, 1, 3, 2], [c, c, c, c]); };
 /** 羽緣：沿翅長方向重複的淡色細線 */
 const edges = (u, v, n = 9) => Math.pow(Math.abs(Math.sin((u * n + v * v * 0.9 + v * 0.5) * Math.PI)), 8);
 
@@ -171,7 +125,7 @@ function build(S, flying, mesh) {
     for (let j = 0; j < (F.fingers ?? 0); j++) { const m = j / (F.fingers - 1), a = 0.12 + m * 0.95, l = F.span * (0.34 - 0.07 * Math.abs(m - 0.35)), z0 = curve(F.le, 0.9) - m * (curve(F.le, 0.9) - curve(F.te, 0.9)) * 0.95, x0 = F.span * (0.93 - m * 0.07); out.push(sheet((u, v) => { const w = 0.021 * (1 - 0.6 * u * u) * Math.min(1, (1 - u) * 5 + 0.1); return [s * (x0 + Math.cos(a) * u * l + Math.sin(a) * v * w), 0.02 + 0.05 * u * u - j * 0.002, z0 - Math.sin(a) * u * l + Math.cos(a) * v * w]; }, u => mixC(F.top(0.95, 0), '#17110d', u * 2), 8, 2)); }
   });
   S.dabs?.({ pt, hb, r, flying, add: (...a) => p.push(dab(...a)) });
-  g.add(mesh(p)); parts.forEach((q, i) => { const w = new THREE.Group(); w.position.set(...piv(i ? 1 : -1)); w.name = i ? 'wingR' : 'wingL'; w.add(mesh(q)); g.add(w); }); return g;
+  g.add(mesh(p)); const wings = parts.map((q, i) => { const w = new THREE.Group(); w.position.set(...piv(i ? 1 : -1));  w.add(mesh(q)); g.add(w); return w; }); g.userData.wings = wings; return g;
 }
 
 const PERCH = { toe: 0.05, claw: 0.016, lw: 0.0085 }, FALCON = { le: [0.1, 0.15, 0.17, 0.1, -0.02, -0.17], te: [-0.13, -0.12, -0.1, -0.11, -0.14, -0.18] }, BROAD = { le: [0.13, 0.18, 0.2, 0.17, 0.12], te: [-0.17, -0.16, -0.13, -0.11, -0.05] }, ROUND = { le: [0.09, 0.13, 0.13, 0.09, 0.01], te: [-0.13, -0.13, -0.12, -0.1, -0.03] };
@@ -272,15 +226,6 @@ const SPEC = {
     tail: { len: 0.13, w0: 0.05, w1: 0.055, fork: -0.2, ang: -32, paint: () => '#2c2721', under: (u, v) => mixC('#1d1b19', '#fbfbf8', sstep(0.3, 0.45, Math.abs(v))) }
   }
 };
-const CUSTOM = { jacana, owl: grassOwl }, cache = new Map(), FAR = 38;
-const make = (kind, fly, mesh, q) => { detail = q; try { const mk = parts => mesh(parts.filter(Boolean)); return CUSTOM[kind] ? CUSTOM[kind](mk) : build(SPEC[kind], fly, mk); } finally { detail = 1; } };
-/** 取得一隻鳥；同種同姿態共用幾何，只複製節點。距離超過 FAR 時自動換成簡化版 */
-export function sculpted(kind, flying, mesh) {
-  const fly = flying && !!SPEC[kind]?.spread, id = kind + fly; let m = cache.get(id);
-  if (!m) {
-    m = make(kind, fly, mesh, 1); const u = m.userData; u.wings?.forEach((w, i) => (w.name = i ? 'wingR' : 'wingL')); if (u.head) u.head.name = 'head'; m.userData = {};
-    const near = [], far = []; m.traverse(o => o.isMesh && near.push(o)); make(kind, fly, mesh, 0.36).traverse(o => o.isMesh && far.push(o));
-    near.forEach((o, i) => { const l = new THREE.LOD(), at = o.parent; at.remove(o); l.addLevel(o, 0); l.addLevel(far[i], FAR); at.add(l); }); cache.set(id, m);
-  }
-  const g = m.clone(), l = g.getObjectByName('wingL'), h = g.getObjectByName('head'); if (l) g.userData.wings = [l, g.getObjectByName('wingR')]; if (h) g.userData.head = h; return g;
-}
+const CUSTOM = { jacana, owl: grassOwl };
+/** 取得一隻鳥；owl 為草鴞，其餘見 SPEC */
+export const sculpted = (kind, flying) => { const fly = flying && !!SPEC[kind]?.spread; return lod(kind + fly, () => { const mk = parts => mesh(parts.filter(Boolean)); return CUSTOM[kind] ? CUSTOM[kind](mk) : build(SPEC[kind], fly, mk); }); };

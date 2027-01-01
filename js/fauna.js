@@ -4,46 +4,18 @@
 import * as THREE from 'three';
 import { part, merge, cyl, box, ball } from './flora.js';
 import { sculpted } from './birds.js';
+import { mesh, skinMat } from './sculpt.js';
+export { bat, lizard, dragonfly } from './critters.js';
+export { skinMat };
 
-export const skinMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
-const mesh = (parts, shadow = true) => { const m = new THREE.Mesh(merge(parts), skinMat); m.castShadow = shadow; return m; };
-/** 左右鏡射並反轉面的方向，兩側受光才會一致 */
-const flipX = g => { g.scale(-1, 1, 1); const i = g.index; for (let k = 0; k < i.count; k += 3) { const a = i.getX(k); i.setX(k, i.getX(k + 2)); i.setX(k + 2, a); } return g; };
 /** 兩點之間的圓柱 */
 export function rod(a, b, r, color, n = 6) {
   const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A), g = cyl(r, r, d.length(), n); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())); const c = A.add(B).multiplyScalar(0.5); return part(g, color, { p: c.toArray() });
 }
 
-/* ---------- 鳥類（朝向 +z），造型見 birds.js ---------- */
-export const bird = (kind, flying = false) => sculpted(kind, flying, mesh);
-export const owl = () => sculpted('owl', false, mesh);
-/** 蝙蝠：kind 決定毛色與口鼻特徵 */
-export function bat(kind) {
-  const c = { batM: ['#a8794e', '#6b4a35'], batR: ['#8a6a50', '#4d3a30'], batL: ['#6d5644', '#3b2f2a'] }[kind], g = new THREE.Group();
-  const p = [part(ball(0.5, 10, 8), c[0], { s: [0.17, 0.15, 0.32] }), part(ball(0.085, 10, 8), c[0], { p: [0, 0.03, 0.2] })];
-  const ear = kind === 'batR' ? 0.13 : kind === 'batL' ? 0.11 : 0.085; for (const s of [-1, 1]) p.push(part(new THREE.ConeGeometry(0.04, ear, 5), c[1], { p: [s * 0.055, 0.1 + ear * 0.25, 0.18], r: [0, 0, -s * 0.3] }), part(ball(0.012, 6, 5), '#0f0b09', { p: [s * 0.045, 0.045, 0.27] }), rod([s * 0.03, -0.03, -0.14], [s * 0.05, -0.05, kind === 'batL' ? -0.3 : -0.23], 0.01, c[1], 4));
-  if (kind === 'batM') for (const s of [-1, 1]) p.push(rod([s * 0.015, 0.02, 0.27], [s * 0.04, 0.025, 0.32], 0.012, '#c99a83', 6)); // 管狀鼻孔
-  if (kind === 'batR') p.push(part(new THREE.TorusGeometry(0.032, 0.012, 6, 14, 5), '#d9a892', { p: [0, 0.015, 0.285], r: [0, 0, -0.9] }), part(new THREE.ConeGeometry(0.016, 0.05, 4), '#d9a892', { p: [0, 0.06, 0.28] })); // 馬蹄形鼻葉
-  g.add(mesh(p, false)); const wings = [];
-  for (const s of [-1, 1]) {
-    const w = new THREE.Group(), sh = new THREE.Shape(); w.position.set(s * 0.06, 0.02, 0.04); sh.moveTo(0, 0.1); sh.lineTo(0.28, 0.2); sh.lineTo(0.62, 0.02); sh.quadraticCurveTo(0.48, -0.02, 0.46, -0.17); sh.quadraticCurveTo(0.34, -0.08, 0.27, -0.24); sh.quadraticCurveTo(0.14, -0.12, 0, -0.2); const sg = new THREE.ShapeGeometry(sh, 5); sg.rotateX(Math.PI / 2); if (s < 0) flipX(sg);
-    w.add(mesh([part(sg, c[1]), rod([0, 0, 0.08], [s * 0.28, 0, 0.19], 0.012, c[0], 4), rod([s * 0.28, 0, 0.19], [s * 0.6, 0, 0.02], 0.008, c[0], 4), rod([s * 0.28, 0, 0.19], [s * 0.27, 0, -0.22], 0.006, c[0], 4), rod([s * 0.28, 0, 0.19], [s * 0.46, 0, -0.16], 0.006, c[0], 4)], false)); g.add(w); wings.push(w);
-  }
-  g.userData.wings = wings; return g;
-}
-/** 蜥蜴：agama 攀蜥（有黃色側線與喉垂）、grass 草蜥（尾巴特別長） */
-export function lizard(kind) {
-  const a = kind === 'agama', c = a ? '#6b5638' : '#8a6b3c', side = a ? '#d8c04a' : '#5f8f3a', g = new THREE.Group(), p = [part(ball(0.5, 10, 7), c, { p: [0, 0.07, 0], s: [0.13, 0.1, 0.36] }), part(ball(0.06, 9, 7), c, { p: [0, 0.1, 0.23], s: [0.85, 0.75, 1.25] })];
-  const n = a ? 7 : 13, tl = a ? 0.07 : 0.075; for (let i = 0; i < n; i++) { const z0 = -0.15 - i * tl, x = i => Math.sin(i * 0.55) * 0.05 * (i / 4); p.push(rod([x(i), 0.05 - Math.min(i, 3) * 0.01, z0], [x(i + 1), 0.05 - Math.min(i + 1, 3) * 0.01, z0 - tl], 0.032 * (1 - i / n) + 0.004, c, 5)); }
-  for (const s of [-1, 1]) { p.push(part(ball(0.5, 8, 5), side, { p: [s * 0.05, 0.09, 0], s: [0.03, 0.035, 0.32] }), part(ball(0.011, 5, 4), '#120d08', { p: [s * 0.045, 0.115, 0.255] })); for (const z of [0.1, -0.11]) p.push(rod([s * 0.05, 0.06, z], [s * 0.13, 0.05, z + 0.03], 0.014, c, 4), rod([s * 0.13, 0.05, z + 0.03], [s * 0.15, 0, z + 0.07], 0.01, c, 4)); }
-  if (a) { for (let i = 0; i < 6; i++) p.push(part(new THREE.ConeGeometry(0.012, 0.035, 4), '#4b3b26', { p: [0, 0.135 - i * 0.004, 0.15 - i * 0.05] })); p.push(part(ball(0.035, 7, 5), '#efe7d2', { p: [0, 0.055, 0.2], s: [0.7, 1, 1.1] })); }
-  g.add(mesh(p)); return g;
-}
-export function dragonfly() {
-  const g = new THREE.Group(), p = [part(ball(0.05, 8, 6), '#8e2f1c', { p: [0, 0, 0.12], s: [1.2, 1, 0.9] }), part(ball(0.06, 8, 6), '#a63a20', { p: [0, 0, 0.03], s: [0.8, 0.9, 1.2] })]; for (let i = 0; i < 6; i++) p.push(rod([0, 0, -0.03 - i * 0.05], [0, 0, -0.08 - i * 0.05], 0.018, i % 2 ? '#b8452a' : '#c9532f', 6)); g.add(mesh(p, false)); const wings = [];
-  for (const s of [-1, 1]) { const w = new THREE.Group(); for (const [z, r] of [[0.06, 0.12], [-0.01, -0.16]]) { const c = new THREE.CircleGeometry(0.5, 14); c.rotateX(-Math.PI / 2); w.add(mesh([part(c, '#b4532c', { p: [s * 0.15, 0.03, z], s: [0.3, 1, 0.13], r: [0, s * r, 0] }), part(c, '#e9dcc4', { p: [s * 0.3, 0.031, z + s * -r * 0.0], s: [0.1, 1, 0.1], r: [0, s * r, 0] })], false)); } g.add(w); wings.push(w); }
-  g.userData.wings = wings; return g;
-}
+/* ---------- 鳥類造型見 birds.js，蝙蝠、蜥蜴、蜻蜓見 critters.js ---------- */
+export const bird = (kind, flying = false) => sculpted(kind, flying);
+export const owl = () => sculpted('owl', false);
 export function fish(color = '#c9cdb8') { return mesh([part(ball(0.5, 8, 6), color, { s: [0.16, 0.2, 0.62] }), part(new THREE.ConeGeometry(0.13, 0.2, 4), color, { p: [0, 0, -0.36], r: [Math.PI / 2, 0, 0], s: [0.3, 1, 1] })], false); }
 
 /* ---------- 人物（身高約 1.7，朝向 +z） ---------- */
