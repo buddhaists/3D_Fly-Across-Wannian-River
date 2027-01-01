@@ -251,7 +251,7 @@ export class World {
     const ow = stand('owl', 'owl', 104.5, -318, height(104.5, -318), { k: 2.2, rot: -1.7 }); this.owl = ow; stand('owl', 'owl', 106.6, -321, height(106.6, -321), { k: 1.7, rot: -1.5 });
     const kt = bird('kite'); kt.scale.setScalar(2.1); kt.position.set(0.3, 9.06, 0); kt.rotation.y = -1.9; this.perch.add(kt); this.pick(kt, 1.6, 'species', 'kite', 0.6);
     for (const [s, z] of [[-6.6, -72], [7, -110], [-7, 26], [-6, 236], [6.5, 392]]) stand('egret', 'egret', s, z, riverLevel(z) - 0.25, { stage: 'good', walk: 0.6 });
-    const fx = pond('fx'); for (const [s, z] of [[96, 276], [74, 262], [112, 270], [100, 244]]) stand('moorhen', 'moorhen', s, z, fx.level - 0.28, { stage: 'park', walk: 4, swim: true });
+    const fx = pond('fx'); for (const [s, z] of [[96, 276], [74, 262], [112, 270], [100, 244]]) stand('moorhen', 'moorhen', s, z, fx.level - 0.48, { stage: 'park', walk: 4, swim: true });
     // 飛行鳥群
     this.flock = []; for (let i = 0; i < 13; i++) { const b = bird('egret', true); b.scale.setScalar(1.9); this.scene.add(b); this.flock.push({ b, u: r(), off: [(r() - 0.5) * 14, r() * 5, (r() - 0.5) * 16], ph: r() * 6, g: i < 8 ? 0 : 1 }); this.pick(b, 1.5, 'species', 'egret'); }
     const hk = bird('kite', true); hk.scale.setScalar(2.3); this.scene.add(hk); this.hover = hk; this.pick(hk, 1.8, 'species', 'kite');
